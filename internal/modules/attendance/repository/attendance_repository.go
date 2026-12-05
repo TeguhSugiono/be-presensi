@@ -23,7 +23,6 @@ type AttendanceListItem struct {
 	CheckInLat         *float64   `gorm:"column:check_in_lat"`
 	CheckInLng         *float64   `gorm:"column:check_in_lng"`
 	IsOutOfAreaIn      *bool      `gorm:"column:is_out_of_area_in"`
-	OutOfAreaNoteIn    *string    `gorm:"column:out_of_area_note_in"`
 	KeteranganIn       *string    `gorm:"column:keterangan_in"`
 	IsLate             *bool      `gorm:"column:is_late"`
 	CheckOutTime       *time.Time `gorm:"column:check_out_time"`
@@ -32,7 +31,6 @@ type AttendanceListItem struct {
 	CheckOutLng        *float64   `gorm:"column:check_out_lng"`
 	KeteranganOut      *string    `gorm:"column:keterangan_out"`
 	IsOutOfArea        *bool      `gorm:"column:is_out_of_area"`
-	OutOfAreaNote      *string    `gorm:"column:out_of_area_note"`
 	CreatedAt          *time.Time `gorm:"column:created_at"`
 	UpdatedAt          *time.Time `gorm:"column:updated_at"`
 }
@@ -53,22 +51,6 @@ type AttendanceRepository interface {
 	Create(ctx context.Context, attendance *entity.Attendance) error
 	Update(ctx context.Context, attendance *entity.Attendance) error
 	Delete(ctx context.Context, attendance *entity.Attendance) error
-	// FindAllPaginated(
-	// 	ctx context.Context,
-	// 	userID int64,
-	// 	isAdmin bool,
-	// 	search string,
-	// 	limit, offset int,
-	// ) ([]*entity.Attendance, int64, error)
-
-	// FindAllPaginated(
-	// 	ctx context.Context,
-	// 	userID int64,
-	// 	isAdmin bool,
-	// 	search string,
-	// 	date *time.Time,
-	// 	limit, offset int,
-	// ) ([]*AttendanceListItem, int64, error)
 
 	FindAllPaginated(
 		ctx context.Context,
@@ -224,7 +206,6 @@ func (r *attendanceRepository) FindAllPaginated(
 				attendances.check_in_lat,
 				attendances.check_in_lng,
 				attendances.is_out_of_area_in,
-				attendances.out_of_area_note_in,
 				attendances.keterangan_in,
 				attendances.is_late,
 				attendances.check_out_time,
@@ -233,7 +214,6 @@ func (r *attendanceRepository) FindAllPaginated(
 				attendances.check_out_lng,
 				attendances.keterangan_out,
 				attendances.is_out_of_area,
-				attendances.out_of_area_note,
 				attendances.created_at,
 				attendances.updated_at
 			FROM attendances
@@ -257,7 +237,6 @@ func (r *attendanceRepository) FindAllPaginated(
 				NULL::numeric AS check_in_lat,
 				NULL::numeric AS check_in_lng,
 				NULL::boolean AS is_out_of_area_in,
-				NULL::text AS out_of_area_note_in,
 				NULL::text AS keterangan_in,
 				NULL::boolean AS is_late,
 				NULL::timestamp AS check_out_time,
@@ -266,7 +245,6 @@ func (r *attendanceRepository) FindAllPaginated(
 				NULL::numeric AS check_out_lng,
 				NULL::text AS keterangan_out,
 				NULL::boolean AS is_out_of_area,
-				NULL::text AS out_of_area_note,
 				NULL::timestamp AS created_at,
 				NULL::timestamp AS updated_at
 			FROM generate_series(
@@ -323,7 +301,6 @@ func (r *attendanceRepository) FindAllPaginated(
 			attendances.check_in_lat,
 			attendances.check_in_lng,
 			attendances.is_out_of_area_in,
-			attendances.out_of_area_note_in,
 			attendances.keterangan_in,
 			attendances.is_late,
 			attendances.check_out_time,
@@ -332,27 +309,10 @@ func (r *attendanceRepository) FindAllPaginated(
 			attendances.check_out_lng,
 			attendances.keterangan_out,
 			attendances.is_out_of_area,
-			attendances.out_of_area_note,
 			attendances.created_at,
 			attendances.updated_at
 		`)
 	}
-
-	// Search diterapkan pada hasil gabungan.
-	// if search != "" {
-	// 	keyword := "%" + strings.TrimSpace(search) + "%"
-
-	// 	query = query.Where(
-	// 		`(
-	// 			user_name ILIKE ?
-	// 			OR CAST(user_id AS TEXT) ILIKE ?
-	// 			OR CAST(attendance_date AS TEXT) ILIKE ?
-	// 		)`,
-	// 		keyword,
-	// 		keyword,
-	// 		keyword,
-	// 	)
-	// }
 
 	// Search diterapkan pada hasil gabungan.
 	if search != "" {
@@ -365,11 +325,7 @@ func (r *attendanceRepository) FindAllPaginated(
             OR CAST(attendance_date AS TEXT) ILIKE ?
             OR keterangan_in ILIKE ?
             OR keterangan_out ILIKE ?
-            OR out_of_area_note ILIKE ?
-			OR out_of_area_note_in ILIKE ?
         )`,
-			keyword,
-			keyword,
 			keyword,
 			keyword,
 			keyword,
@@ -397,234 +353,6 @@ func (r *attendanceRepository) FindAllPaginated(
 
 	return items, total, nil
 }
-
-// func (r *attendanceRepository) FindAllPaginated(
-// 	ctx context.Context,
-// 	userID int64,
-// 	isAdmin bool,
-// 	search string,
-// 	date *time.Time,
-// 	limit, offset int,
-// ) ([]*AttendanceListItem, int64, error) {
-// 	var items []*AttendanceListItem
-// 	var total int64
-
-// 	var query *gorm.DB
-
-// 	// Jika Admin memilih tanggal tertentu,
-// 	// gabungkan attendance yang sudah ada dengan user yang belum absen.
-// 	if date != nil {
-// 		unionSQL := `
-//             SELECT
-//                 attendances.id,
-//                 attendances.user_id,
-//                 users.full_name AS user_name,
-//                 attendances.attendance_date,
-//                 attendances.scheduled_start_time,
-//                 attendances.scheduled_end_time,
-//                 attendances.check_in_time,
-//                 attendances.check_in_photo,
-//                 attendances.check_in_lat,
-//                 attendances.check_in_lng,
-//                 attendances.keterangan_in,
-//                 attendances.is_late,
-//                 attendances.check_out_time,
-//                 attendances.check_out_photo,
-//                 attendances.check_out_lat,
-//                 attendances.check_out_lng,
-//                 attendances.keterangan_out,
-//                 attendances.is_out_of_area,
-//                 attendances.out_of_area_note,
-//                 attendances.created_at,
-//                 attendances.updated_at
-//             FROM attendances
-//             INNER JOIN users ON users.id = attendances.user_id
-//             WHERE attendances.is_deleted = false
-//               AND users.is_deleted = false
-//               AND attendances.attendance_date = ?::date AND (? = TRUE OR attendances.user_id = ?)
-
-//             UNION ALL
-
-//             SELECT
-//                 NULL::bigint AS id,
-//                 users.id AS user_id,
-//                 users.full_name AS user_name,
-//                 ?::date AS attendance_date,
-//                 NULL::time AS scheduled_start_time,
-//                 NULL::time AS scheduled_end_time,
-//                 NULL::timestamp AS check_in_time,
-//                 NULL::text AS check_in_photo,
-//                 NULL::numeric AS check_in_lat,
-//                 NULL::numeric AS check_in_lng,
-//                 NULL::text AS keterangan_in,
-//                 NULL::boolean AS is_late,
-//                 NULL::timestamp AS check_out_time,
-//                 NULL::text AS check_out_photo,
-//                 NULL::numeric AS check_out_lat,
-//                 NULL::numeric AS check_out_lng,
-//                 NULL::text AS keterangan_out,
-//                 NULL::boolean AS is_out_of_area,
-//                 NULL::text AS out_of_area_note,
-//                 NULL::timestamp AS created_at,
-//                 NULL::timestamp AS updated_at
-//             FROM users
-//             INNER JOIN roles ON roles.id = users.role_id
-//             WHERE users.is_active = true
-//               AND users.is_deleted = false
-//               AND roles.is_deleted = false
-//               AND LOWER(roles.name) IN ('guru', 'karyawan')
-// 			  AND (? = TRUE OR users.id = ?)
-//               AND NOT EXISTS (
-//                   SELECT 1
-//                   FROM attendances
-//                   WHERE attendances.user_id = users.id
-//                     AND attendances.attendance_date = ?::date
-//                     AND attendances.is_deleted = false
-//               )
-//         `
-
-// 		query = r.db.WithContext(ctx).
-// 			Table("(?) AS attendance_items",
-// 				r.db.Raw(
-// 					unionSQL,
-// 					date, isAdmin, userID,
-// 					date, isAdmin, userID,
-// 					date,
-// 				),
-// 			)
-// 	} else {
-// 		// Perilaku lama tetap dipertahankan jika tanggal tidak dipilih
-// 		// atau pengguna bukan Admin.
-// 		query = r.db.WithContext(ctx).
-// 			Model(&entity.Attendance{}).
-// 			Joins("LEFT JOIN users ON users.id = attendances.user_id").
-// 			Where("attendances.is_deleted = ?", false).
-// 			Where("users.is_deleted = ?", false)
-
-// 		if !isAdmin {
-// 			query = query.Where("attendances.user_id = ?", userID)
-// 		}
-
-// 		if date != nil {
-// 			query = query.Where(
-// 				"attendances.attendance_date = ?",
-// 				date.Format("2006-01-02"),
-// 			)
-// 		}
-
-// 		query = query.Select(`
-//             attendances.id,
-//             attendances.user_id,
-//             users.full_name AS user_name,
-//             attendances.attendance_date,
-//             attendances.scheduled_start_time,
-//             attendances.scheduled_end_time,
-//             attendances.check_in_time,
-//             attendances.check_in_photo,
-//             attendances.check_in_lat,
-//             attendances.check_in_lng,
-//             attendances.keterangan_in,
-//             attendances.is_late,
-//             attendances.check_out_time,
-//             attendances.check_out_photo,
-//             attendances.check_out_lat,
-//             attendances.check_out_lng,
-//             attendances.keterangan_out,
-//             attendances.is_out_of_area,
-//             attendances.out_of_area_note,
-//             attendances.created_at,
-//             attendances.updated_at
-//         `)
-// 	}
-
-// 	if search != "" {
-// 		keyword := "%" + strings.TrimSpace(search) + "%"
-
-// 		query = query.Where(
-// 			`(
-//                 user_name ILIKE ?
-//                 OR CAST(user_id AS TEXT) ILIKE ?
-//                 OR CAST(attendance_date AS TEXT) ILIKE ?
-//             )`,
-// 			keyword,
-// 			keyword,
-// 			keyword,
-// 		)
-// 	}
-
-// 	// Hitung seluruh hasil sebelum pagination.
-// 	if err := query.Count(&total).Error; err != nil {
-// 		return nil, 0, err
-// 	}
-
-// 	err := query.
-// 		Order("attendance_date DESC").
-// 		Order("id DESC NULLS LAST").
-// 		Order("user_name ASC").
-// 		Limit(limit).
-// 		Offset(offset).
-// 		Scan(&items).Error
-
-// 	if err != nil {
-// 		return nil, 0, err
-// 	}
-
-// 	return items, total, nil
-// }
-
-// func (r *attendanceRepository) FindAllPaginated(
-// 	ctx context.Context,
-// 	userID int64,
-// 	isAdmin bool,
-// 	search string,
-// 	limit, offset int,
-// ) ([]*entity.Attendance, int64, error) {
-// 	var attendances []*entity.Attendance
-// 	var total int64
-
-// 	query := r.db.WithContext(ctx).
-// 		Model(&entity.Attendance{}).
-// 		Joins("LEFT JOIN users ON users.id = attendances.user_id").
-// 		Where("attendances.is_deleted = ?", false).
-// 		Where("users.is_deleted = ?", false)
-
-// 	// Admin melihat seluruh data.
-// 	// User biasa hanya melihat data absensinya sendiri.
-// 	if !isAdmin {
-// 		query = query.Where("attendances.user_id = ?", userID)
-// 	}
-
-// 	if search != "" {
-// 		keyword := "%" + strings.TrimSpace(search) + "%"
-
-// 		query = query.Where(
-// 			`(
-//                 users.full_name ILIKE ?
-//                 OR CAST(attendances.user_id AS TEXT) ILIKE ?
-//                 OR CAST(attendances.attendance_date AS TEXT) ILIKE ?
-//             )`,
-// 			keyword,
-// 			keyword,
-// 			keyword,
-// 		)
-// 	}
-
-// 	if err := query.Count(&total).Error; err != nil {
-// 		return nil, 0, err
-// 	}
-
-// 	err := query.
-// 		Select("attendances.*, users.full_name AS user_name").
-// 		Order("attendances.attendance_date DESC, attendances.id DESC").
-// 		Limit(limit).
-// 		Offset(offset).
-// 		Find(&attendances).Error
-// 	if err != nil {
-// 		return nil, 0, err
-// 	}
-
-// 	return attendances, total, nil
-// }
 
 func (r *attendanceRepository) FindByIDForUpdate(
 	ctx context.Context,

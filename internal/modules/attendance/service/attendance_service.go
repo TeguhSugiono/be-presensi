@@ -32,7 +32,6 @@ var (
 	ErrDailyActivityRequired       = errors.New("daily activity is required before check-out")
 	ErrDailyActivityLocked         = errors.New("daily activity is already locked")
 	ErrSchoolLocationUnavailable   = errors.New("no active school location is available")
-	ErrOutOfAreaNoteRequired       = errors.New("out-of-area note is required")
 	ErrInvalidCoordinates          = errors.New("invalid GPS coordinates")
 	ErrDailyActivityNotSubmitted   = errors.New("daily activity must be submitted before check-out")
 	ErrAttendancePhotoNotFound     = errors.New("attendance photo not found")
@@ -131,72 +130,6 @@ func (s *AttendanceService) FindAllPaginated(
 	)
 }
 
-// func (s *AttendanceService) FindAllPaginated(
-// 	ctx context.Context,
-// 	userID int64,
-// 	search string,
-// 	page int,
-// 	perPage int,
-// ) ([]*attendanceEntity.Attendance, int64, error) {
-// 	if userID <= 0 {
-// 		return nil, 0, ErrAttendanceUserNotFound
-// 	}
-
-// 	if page < 1 {
-// 		page = 1
-// 	}
-
-// 	if perPage < 1 {
-// 		perPage = 10
-// 	}
-
-// 	if perPage > 100 {
-// 		perPage = 100
-// 	}
-
-// 	// Validasi user yang sedang login.
-// 	user, err := s.userRepo.FindByID(userID)
-// 	if err != nil {
-// 		if errors.Is(err, gorm.ErrRecordNotFound) {
-// 			return nil, 0, ErrAttendanceUserNotFound
-// 		}
-// 		return nil, 0, err
-// 	}
-
-// 	if user == nil || !user.IsActive || user.IsDeleted {
-// 		return nil, 0, ErrAttendanceUserNotFound
-// 	}
-
-// 	// Tentukan role user.
-// 	role, err := s.roleRepo.FindByID(ctx, user.RoleID)
-// 	if err != nil {
-// 		if errors.Is(err, gorm.ErrRecordNotFound) {
-// 			return nil, 0, ErrAttendanceRoleNotFound
-// 		}
-// 		return nil, 0, err
-// 	}
-
-// 	if role == nil || role.IsDeleted {
-// 		return nil, 0, ErrAttendanceRoleNotFound
-// 	}
-
-// 	isAdmin := strings.EqualFold(
-// 		strings.TrimSpace(role.Name),
-// 		"Admin",
-// 	)
-
-// 	offset := (page - 1) * perPage
-
-// 	return s.attendanceRepo.FindAllPaginated(
-// 		ctx,
-// 		userID,
-// 		isAdmin,
-// 		strings.TrimSpace(search),
-// 		perPage,
-// 		offset,
-// 	)
-// }
-
 func (s *AttendanceService) GetAttendancePhoto(
 	ctx context.Context,
 	attendanceID int64,
@@ -291,18 +224,6 @@ func (s *AttendanceService) CheckIn(
 		return nil, err
 	}
 
-	var noteIn *string
-
-	if outOfArea {
-		if req.OutOfAreaNoteIn == nil ||
-			strings.TrimSpace(*req.OutOfAreaNoteIn) == "" {
-			return nil, ErrOutOfAreaNoteRequired
-		}
-
-		cleanNote := strings.TrimSpace(*req.OutOfAreaNoteIn)
-		noteIn = &cleanNote
-	}
-
 	user, err := s.userRepo.FindByID(userID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -393,8 +314,7 @@ func (s *AttendanceService) CheckIn(
 		IsOutOfArea: false,
 
 		// Status khusus check-in.
-		IsOutOfAreaIn:   outOfArea,
-		OutOfAreaNoteIn: noteIn,
+		IsOutOfAreaIn: outOfArea,
 
 		CreatedBy: &createdBy,
 
@@ -419,6 +339,12 @@ func (s *AttendanceService) CheckIn(
 
 	// Kirim notifikasi WhatsApp jika check-in dilakukan di luar area.
 	if outOfArea {
+
+		keterangan := ""
+		if req.KeteranganIn != nil {
+			keterangan = strings.TrimSpace(*req.KeteranganIn)
+		}
+
 		message := fmt.Sprintf(
 			"⚠️ NOTIFIKASI CHECK-IN DI LUAR AREA SEKOLAH\n\n"+
 				"Nama: %s\n"+
@@ -433,7 +359,7 @@ func (s *AttendanceService) CheckIn(
 			clientTime.Format("15:04:05"),
 			req.CheckInLat,
 			req.CheckInLng,
-			*noteIn,
+			keterangan,
 		)
 
 		if err := s.notificationService.SendWhatsAppToAdmins(
@@ -588,16 +514,6 @@ func (s *AttendanceService) CheckOut(
 			return err
 		}
 
-		var note *string
-		if outOfArea {
-			if req.OutOfAreaNote == nil ||
-				strings.TrimSpace(*req.OutOfAreaNote) == "" {
-				return ErrOutOfAreaNoteRequired
-			}
-			cleanNote := strings.TrimSpace(*req.OutOfAreaNote)
-			note = &cleanNote
-		}
-
 		checkOutPhoto := req.CheckOutPhoto
 		checkOutLat := *req.CheckOutLat
 		checkOutLng := *req.CheckOutLng
@@ -609,7 +525,6 @@ func (s *AttendanceService) CheckOut(
 		attendance.CheckOutLat = &checkOutLat
 		attendance.CheckOutLng = &checkOutLng
 		attendance.IsOutOfArea = outOfArea
-		attendance.OutOfAreaNote = note
 		attendance.UpdatedBy = &updatedBy
 		attendance.UpdatedAt = &updatedAt
 		attendance.KeteranganOut = req.KeteranganOut
@@ -629,6 +544,12 @@ func (s *AttendanceService) CheckOut(
 	// after the transaction commits, through a notifier integration.
 	// Send WhatsApp notification after transaction successfully commits.
 	if updatedAttendance.IsOutOfArea {
+
+		keterangan := ""
+		if updatedAttendance.KeteranganOut != nil {
+			keterangan = strings.TrimSpace(*updatedAttendance.KeteranganOut)
+		}
+
 		message := fmt.Sprintf(
 			"⚠️ NOTIFIKASI CHECKOUT DI LUAR AREA SEKOLAH\n\n"+
 				"Nama: %s\n"+
@@ -642,7 +563,7 @@ func (s *AttendanceService) CheckOut(
 			clientTime.Format("15:04:05"),
 			*updatedAttendance.CheckOutLat,
 			*updatedAttendance.CheckOutLng,
-			*updatedAttendance.OutOfAreaNote,
+			keterangan,
 		)
 
 		if err := s.notificationService.SendWhatsAppToAdmins(

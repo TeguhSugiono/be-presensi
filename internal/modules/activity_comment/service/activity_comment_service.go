@@ -16,6 +16,9 @@ import (
 	notificationService "be-presensi/internal/modules/notification/service"
 	userRepository "be-presensi/internal/modules/user/repository"
 
+	inboxDTO "be-presensi/internal/modules/inbox/dto"
+	inboxService "be-presensi/internal/modules/inbox/service"
+
 	"gorm.io/gorm"
 )
 
@@ -42,6 +45,15 @@ type ActivityCommentService interface {
 	) ([]*entity.ActivityComment, error)
 }
 
+// type activityCommentService struct {
+// 	db                *gorm.DB
+// 	cfg               *config.Config
+// 	commentRepo       activityCommentRepository.ActivityCommentRepository
+// 	dailyActivityRepo dailyActivityRepository.DailyActivityRepository
+// 	userRepo          userRepository.UserRepository
+// 	notificationSvc   notificationService.NotificationService
+// }
+
 type activityCommentService struct {
 	db                *gorm.DB
 	cfg               *config.Config
@@ -49,6 +61,7 @@ type activityCommentService struct {
 	dailyActivityRepo dailyActivityRepository.DailyActivityRepository
 	userRepo          userRepository.UserRepository
 	notificationSvc   notificationService.NotificationService
+	inboxSvc          *inboxService.InboxService
 }
 
 func NewActivityCommentService(
@@ -58,6 +71,7 @@ func NewActivityCommentService(
 	dailyActivityRepo dailyActivityRepository.DailyActivityRepository,
 	userRepo userRepository.UserRepository,
 	notificationSvc notificationService.NotificationService,
+	inboxSvc *inboxService.InboxService,
 ) ActivityCommentService {
 	return &activityCommentService{
 		db:                db,
@@ -66,6 +80,7 @@ func NewActivityCommentService(
 		dailyActivityRepo: dailyActivityRepo,
 		userRepo:          userRepo,
 		notificationSvc:   notificationSvc,
+		inboxSvc:          inboxSvc,
 	}
 }
 
@@ -135,6 +150,7 @@ func (s *activityCommentService) Create(
 
 		txActivityRepo := s.dailyActivityRepo.WithTx(tx)
 		txCommentRepo := s.commentRepo.WithTx(tx)
+		txInboxSvc := s.inboxSvc.WithTx(tx)
 
 		// Lock Daily Activity row
 		lockedActivity, err := txActivityRepo.FindByIDForUpdate(
@@ -190,6 +206,35 @@ func (s *activityCommentService) Create(
 		}
 
 		if err := txCommentRepo.Create(ctx, comment); err != nil {
+			return err
+		}
+
+		// Create Inbox for activity owner.
+		referenceID := comment.ID
+
+		statusText := "disetujui"
+		if req.Status == 2 {
+			statusText = "memerlukan revisi"
+		}
+
+		inboxReq := inboxDTO.CreateInboxRequest{
+			UserID:        owner.ID,
+			ReferenceType: "activity_comment",
+			ReferenceID:   &referenceID,
+			Title:         "Komentar Aktivitas Harian",
+			Message: fmt.Sprintf(
+				"Kepala Sekolah memberikan komentar pada aktivitas harian tanggal %s. Status: %s. Komentar: %s",
+				activity.ActivityDate.Format("02-01-2006"),
+				statusText,
+				commentText,
+			),
+		}
+
+		if _, err := txInboxSvc.Create(
+			ctx,
+			inboxReq,
+			kepsekID,
+		); err != nil {
 			return err
 		}
 
@@ -258,139 +303,6 @@ func (s *activityCommentService) Create(
 
 	return comment, nil
 }
-
-// func (s *activityCommentService) Create(
-// 	ctx context.Context,
-// 	kepsekID int64,
-// 	req dto.CreateActivityCommentRequest,
-// ) (*entity.ActivityComment, error) {
-
-// 	if kepsekID <= 0 {
-// 		return nil, ErrActivityCommentForbidden
-// 	}
-
-// 	if req.DailyActivityID <= 0 {
-// 		return nil, ErrDailyActivityNotFound
-// 	}
-
-// 	commentText := strings.TrimSpace(req.Comment)
-// 	if commentText == "" {
-// 		return nil, ErrActivityCommentRequired
-// 	}
-
-// 	if req.Status != 1 && req.Status != 2 {
-// 		return nil, ErrInvalidActivityCommentStatus
-// 	}
-
-// 	// Validate Admin
-// 	admin, err := s.userRepo.FindByIDWithRole(kepsekID)
-// 	if err != nil {
-// 		if errors.Is(err, gorm.ErrRecordNotFound) {
-// 			return nil, ErrActivityCommentForbidden
-// 		}
-// 		return nil, err
-// 	}
-
-// 	if admin.Role == nil ||
-// 		!strings.EqualFold(strings.TrimSpace(*admin.Role), "Admin") {
-// 		return nil, ErrActivityCommentForbidden
-// 	}
-
-// 	// Find Daily Activity
-// 	activity, err := s.dailyActivityRepo.FindByID(
-// 		ctx,
-// 		req.DailyActivityID,
-// 	)
-// 	if err != nil {
-// 		if errors.Is(err, gorm.ErrRecordNotFound) {
-// 			return nil, ErrDailyActivityNotFound
-// 		}
-// 		return nil, err
-// 	}
-
-// 	// Find activity owner
-// 	owner, err := s.userRepo.FindByID(activity.UserID)
-// 	if err != nil {
-// 		if errors.Is(err, gorm.ErrRecordNotFound) {
-// 			return nil, ErrCommentOwnerNotFound
-// 		}
-// 		return nil, err
-// 	}
-
-// 	now := time.Now()
-
-// 	comment := &entity.ActivityComment{
-// 		DailyActivityID: req.DailyActivityID,
-// 		KepsekID:        kepsekID,
-// 		Comment:         commentText,
-// 		Status:          req.Status,
-// 		WANotified:      false,
-// 		CreatedBy:       &kepsekID,
-// 		CreatedAt:       now,
-// 		UpdatedBy:       &kepsekID,
-// 		UpdatedAt:       now,
-// 		IsDeleted:       false,
-// 	}
-
-// 	// Save comment first.
-// 	// WhatsApp failure must not cancel comment creation.
-// 	if err := s.commentRepo.Create(ctx, comment); err != nil {
-// 		return nil, err
-// 	}
-
-// 	// WhatsApp notification disabled
-// 	if !s.cfg.ActivityCommentWhatsAppEnabled {
-// 		return comment, nil
-// 	}
-
-// 	// Skip notification for inactive users or empty phone numbers.
-// 	if !owner.IsActive || strings.TrimSpace(owner.PhoneNumber) == "" {
-// 		return comment, nil
-// 	}
-
-// 	message := fmt.Sprintf(
-// 		"Halo %s,\n\nKepala Sekolah memberikan komentar pada aktivitas harian Anda tanggal %s:\n\n%s\n\nSilakan buka aplikasi Presensi untuk melihat detail aktivitas.",
-// 		owner.FullName,
-// 		activity.ActivityDate.Format("02-01-2006"),
-// 		commentText,
-// 	)
-
-// 	// Send WhatsApp notification
-// 	if err := s.notificationSvc.SendWhatsAppToUser(
-// 		ctx,
-// 		owner.ID,
-// 		owner.PhoneNumber,
-// 		message,
-// 	); err != nil {
-// 		log.Printf(
-// 			"WARNING: failed to send activity comment WhatsApp. comment_id=%d user_id=%d error=%v",
-// 			comment.ID,
-// 			owner.ID,
-// 			err,
-// 		)
-
-// 		return comment, nil
-// 	}
-
-// 	// Update notification status after successful delivery
-// 	if err := s.commentRepo.UpdateWANotified(
-// 		ctx,
-// 		comment.ID,
-// 		true,
-// 	); err != nil {
-// 		log.Printf(
-// 			"WARNING: WhatsApp sent but failed to update wa_notified. comment_id=%d error=%v",
-// 			comment.ID,
-// 			err,
-// 		)
-
-// 		return comment, nil
-// 	}
-
-// 	comment.WANotified = true
-
-// 	return comment, nil
-// }
 
 func (s *activityCommentService) GetByDailyActivityID(
 	ctx context.Context,

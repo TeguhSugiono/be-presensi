@@ -1,13 +1,12 @@
 package dto
 
 type CheckInAttendanceRequest struct {
-	CheckInDate     string  `json:"check_in_date" form:"check_in_date" binding:"required"`
-	CheckInTime     string  `json:"check_in_time" form:"check_in_time" binding:"required"`
-	CheckInPhoto    string  `json:"-" form:"-"`
-	CheckInLat      float64 `json:"check_in_lat" form:"check_in_lat"`
-	CheckInLng      float64 `json:"check_in_lng" form:"check_in_lng"`
-	OutOfAreaNoteIn *string `json:"out_of_area_note_in" form:"out_of_area_note_in"`
-	KeteranganIn    *string `json:"keterangan_in" form:"keterangan_in"`
+	CheckInDate  string  `json:"check_in_date" form:"check_in_date" binding:"required"`
+	CheckInTime  string  `json:"check_in_time" form:"check_in_time" binding:"required"`
+	CheckInPhoto string  `json:"-" form:"-"`
+	CheckInLat   float64 `json:"check_in_lat" form:"check_in_lat"`
+	CheckInLng   float64 `json:"check_in_lng" form:"check_in_lng"`
+	KeteranganIn *string `json:"keterangan_in" form:"keterangan_in"`
 }
 
 type CheckOutAttendanceRequest struct {
@@ -16,7 +15,6 @@ type CheckOutAttendanceRequest struct {
 	CheckOutPhoto string   `json:"-" form:"-"`
 	CheckOutLat   *float64 `json:"check_out_lat" form:"check_out_lat" binding:"required"`
 	CheckOutLng   *float64 `json:"check_out_lng" form:"check_out_lng" binding:"required"`
-	OutOfAreaNote *string  `json:"out_of_area_note" form:"out_of_area_note"`
 	KeteranganOut *string  `json:"keterangan_out" form:"keterangan_out"`
 }
 
@@ -31,7 +29,6 @@ type AttendanceResponse struct {
 	CheckInLat         float64  `json:"check_in_lat"`
 	CheckInLng         float64  `json:"check_in_lng"`
 	IsOutOfAreaIn      bool     `json:"is_out_of_area_in"`
-	OutOfAreaNoteIn    *string  `json:"out_of_area_note_in"`
 	KeteranganIn       *string  `json:"keterangan_in"`
 	IsLate             bool     `json:"is_late"`
 	CheckOutTime       *string  `json:"check_out_time"`
@@ -39,10 +36,10 @@ type AttendanceResponse struct {
 	CheckOutLat        *float64 `json:"check_out_lat"`
 	CheckOutLng        *float64 `json:"check_out_lng"`
 	IsOutOfArea        bool     `json:"is_out_of_area"`
-	OutOfAreaNote      *string  `json:"out_of_area_note"`
-	KeteranganOut      *string  `json:"keterangan_out"`
-	CreatedAt          string   `json:"created_at"`
-	UpdatedAt          *string  `json:"updated_at"`
+
+	KeteranganOut *string `json:"keterangan_out"`
+	CreatedAt     string  `json:"created_at"`
+	UpdatedAt     *string `json:"updated_at"`
 }
 
 type AttendanceListResponse struct {
@@ -57,7 +54,6 @@ type AttendanceListResponse struct {
 	CheckInLat         *float64 `json:"check_in_lat"`
 	CheckInLng         *float64 `json:"check_in_lng"`
 	IsOutOfAreaIn      *bool    `json:"is_out_of_area_in"`
-	OutOfAreaNoteIn    *string  `json:"out_of_area_note_in"`
 	KeteranganIn       *string  `json:"keterangan_in"`
 	IsLate             *bool    `json:"is_late"`
 	CheckOutTime       *string  `json:"check_out_time"`
@@ -66,7 +62,6 @@ type AttendanceListResponse struct {
 	CheckOutLng        *float64 `json:"check_out_lng"`
 	KeteranganOut      *string  `json:"keterangan_out"`
 	IsOutOfArea        *bool    `json:"is_out_of_area"`
-	OutOfAreaNote      *string  `json:"out_of_area_note"`
 	CreatedAt          *string  `json:"created_at"`
 	UpdatedAt          *string  `json:"updated_at"`
 }
@@ -95,13 +90,12 @@ type AttendanceTodayResponse struct {
 	ID             *int64  `json:"id"`
 	AttendanceDate *string `json:"attendance_date"`
 
-	CheckInTime     *string  `json:"check_in_time"`
-	PhotoURLIn      *string  `json:"photo_url_in"`
-	LatitudeIn      *float64 `json:"latitude_in"`
-	LongitudeIn     *float64 `json:"longitude_in"`
-	IsOutOfAreaIn   *bool    `json:"is_out_of_area_in"`
-	OutOfAreaNoteIn *string  `json:"out_of_area_note_in"`
-	KeteranganIn    *string  `json:"keterangan_in"`
+	CheckInTime   *string  `json:"check_in_time"`
+	PhotoURLIn    *string  `json:"photo_url_in"`
+	LatitudeIn    *float64 `json:"latitude_in"`
+	LongitudeIn   *float64 `json:"longitude_in"`
+	IsOutOfAreaIn *bool    `json:"is_out_of_area_in"`
+	KeteranganIn  *string  `json:"keterangan_in"`
 
 	CheckOutTime  *string  `json:"check_out_time"`
 	PhotoURLOut   *string  `json:"photo_url_out"`

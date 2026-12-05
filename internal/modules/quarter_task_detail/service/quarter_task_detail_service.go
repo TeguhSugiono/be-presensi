@@ -26,6 +26,7 @@ var (
 const (
 	QuarterTaskDetailStatusDraft     = "draft"
 	QuarterTaskDetailStatusSubmitted = "submitted"
+	QuarterTaskDetailStatusRevision  = "revision"
 )
 
 type QuarterTaskDetailService struct {
@@ -156,9 +157,10 @@ func (s *QuarterTaskDetailService) Upsert(
 			return ErrQuarterTaskDetailNotFound
 		}
 
-		// Detail yang sudah disubmit tidak boleh diedit kembali.
+		// Detail hanya dapat diedit jika status draft atau revision.
 		if detail.Status == nil ||
-			*detail.Status != QuarterTaskDetailStatusDraft {
+			(*detail.Status != QuarterTaskDetailStatusDraft &&
+				*detail.Status != QuarterTaskDetailStatusRevision) {
 			return ErrQuarterTaskDetailLocked
 		}
 

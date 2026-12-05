@@ -423,7 +423,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n    \"email\": \"teguh@gmail.com\",\r\n    \"password\": \"teguh12345\"\r\n}\r\n\r\n\r\n// {\r\n//     \"email\": \"bagus@gmail.com\",\r\n//     \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"jaka@gmail.com\",\r\n//     \"password\": \"845656735\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"anang@gmail.com\",\r\n//     \"password\": \"65675456465\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"wiro@gmail.com\",\r\n//     \"password\": \"987654321\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"staff@gmail.com\",\r\n//     \"password\": \"87654345\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"jaenudin@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"yulianti@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }",
+              "raw": "{\r\n    \"email\": \"teguh@gmail.com\",\r\n    \"password\": \"teguh12345\"\r\n}\r\n\r\n\r\n// {\r\n//     \"email\": \"bagus@gmail.com\",\r\n//     \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"jaka@gmail.com\", \r\n//     \"password\": \"845656735\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"anang@gmail.com\",\r\n//     \"password\": \"65675456465\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"wiro@gmail.com\",\r\n//     \"password\": \"987654321\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"staff@gmail.com\",\r\n//     \"password\": \"87654345\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"jaenudin@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"yulianti@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }",
               "options": {
                 "raw": {
                   "language": "json"
@@ -930,7 +930,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0zta}}",
+                  "value": "{{json_web_token_0db4}}",
                   "type": "string"
                 }
               ]
@@ -942,19 +942,19 @@
               "formdata": [
                 {
                   "key": "check_in_date",
-                  "value": "2026-11-26",
+                  "value": "2026-12-05",
                   "type": "text"
                 },
                 {
                   "key": "check_in_time",
-                  "value": "05:55:00",
+                  "value": "21:25:00",
                   "type": "text"
                 },
                 {
                   "key": "check_in_photo",
                   "type": "file",
                   "src": [
-                    "/C:/Users/teguh/Pictures/Screenshots/Screenshot 2026-02-18 124614.png"
+                    "/D:/Project/Kantor/PT.Multi Sejahtera Abadi/E-Seal/New folder/WhatsApp Image 2026-07-01 at 12.23.16.jpeg"
                   ]
                 },
                 {
@@ -968,13 +968,8 @@
                   "type": "text"
                 },
                 {
-                  "key": "out_of_area_note_in",
-                  "value": "Cek In Diluar Area",
-                  "type": "text"
-                },
-                {
                   "key": "keterangan_in",
-                  "value": "Datang tepat waktu",
+                  "value": "",
                   "type": "text"
                 }
               ]
@@ -1003,7 +998,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0zta}}",
+                  "value": "{{json_web_token_0db4}}",
                   "type": "string"
                 }
               ]
@@ -1015,12 +1010,12 @@
               "formdata": [
                 {
                   "key": "check_out_date",
-                  "value": "2026-11-26",
+                  "value": "2026-12-05",
                   "type": "text"
                 },
                 {
                   "key": "check_out_time",
-                  "value": "05:58:00",
+                  "value": "21:25:00",
                   "type": "text"
                 },
                 {
@@ -1038,11 +1033,6 @@
                 {
                   "key": "check_out_lng",
                   "value": "107.47290000",
-                  "type": "text"
-                },
-                {
-                  "key": "out_of_area_note",
-                  "value": "Cek Out Diluar Area",
                   "type": "text"
                 },
                 {
@@ -1138,7 +1128,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/attendances/1/check-in-photo",
+              "raw": "http://localhost:8080/api/attendances/15/check-in-photo",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -1147,7 +1137,7 @@
               "path": [
                 "api",
                 "attendances",
-                "1",
+                "15",
                 "check-in-photo"
               ],
               "query": [
@@ -1645,7 +1635,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0zta}}",
+                  "value": "{{json_web_token_0db4}}",
                   "type": "string"
                 }
               ]
@@ -1654,7 +1644,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// Simpan Sebagai draft\r\n\r\n// {\r\n//     //\"activity_date\": \"2026-10-31\",\r\n//     \"description\": \"Belajar PPKN\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// Simpan Sebagai submit\r\n// lock daily\r\n\r\n\r\n\r\n{\r\n    //\"activity_date\": \"2026-10-31\",\r\n  \"description\": \"Belajar MATEMATIKA Halaman 1 Bab 3 s/d 7\",\r\n  \"action\": \"submit\"\r\n}\r\n\r\n\r\n{\r\n    \"description\": \"Mengerjakan laporan administrasi sekolah, melakukan pemeriksaan data siswa, memperbarui rekapitulasi administrasi, dan menyelesaikan laporan harian.\",\r\n    \"action\": \"submit\"\r\n}\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n",
+              "raw": "// Simpan Sebagai draft\r\n\r\n// {\r\n//     //\"activity_date\": \"2026-10-31\",\r\n//     \"description\": \"Belajar PPKN\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// Simpan Sebagai submit\r\n// lock daily\r\n\r\n\r\n\r\n{\r\n    //\"activity_date\": \"2026-10-31\",\r\n  \"description\": \"Belajar MATEMATIKA Halaman 1 Bab 3 s/d 7 dari jam 2 s.d 4\",\r\n  \"action\": \"submit\"\r\n}\r\n\r\n\r\n{\r\n    \"description\": \"Mengerjakan laporan administrasi sekolah, melakukan pemeriksaan data siswa, memperbarui rekapitulasi administrasi, dan menyelesaikan laporan harian.\",\r\n    \"action\": \"submit\"\r\n}\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1685,7 +1675,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0r8b}}",
+                  "value": "{{json_web_token_17nl}}",
                   "type": "string"
                 }
               ]
@@ -1694,7 +1684,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// {\r\n//     \"daily_activity_id\": 7,\r\n//     \"comment\": \"Aktivitas harian telah diperiksa dan disetujui.\",\r\n//     \"status\": 1\r\n// }\r\n\r\n\r\n// guru harus memperbaiki deskripsi\r\n{\r\n    \"daily_activity_id\": 9,\r\n    \"comment\": \"Tolong Perbaharui lagi\",\r\n    \"status\": 2\r\n\r\n}",
+              "raw": "{\r\n    \"daily_activity_id\": 17,\r\n    \"comment\": \"Aktivitas harian telah diperiksa dan disetujui.\",\r\n    \"status\": 1\r\n}\r\n\r\n\r\n//guru harus memperbaiki deskripsi\r\n// {\r\n//     \"daily_activity_id\": 17,\r\n//     \"comment\": \"Tolong Perbaharui lagi\",\r\n//     \"status\": 2\r\n// }",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2190,7 +2180,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0mpi}}",
+                  "value": "{{json_web_token_0db4}}",
                   "type": "string"
                 }
               ]
@@ -2199,7 +2189,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// insert\r\n// {\r\n//     \"achievement_text\": \"<p>Melaksanakan kegiatan pembelajaran sesuai dengan kurikulum yang telah ditetapkan.</p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// update\r\n// {\r\n//     \"achievement_text\": \"<p>Melaksanakan kegiatan pembelajaran dari quartar 1 pada periode juli s/d Oktober , Mengembangkan pembelajaran PPKN </p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n\r\n// update draft to submit\r\n{\r\n    \"achievement_text\": \"<p>Update Melaksanakan kegiatan pembelajaran dari quartar 1 pada periode juli s/d Oktober , Mengembangkan pembelajaran PPKN </p>\",\r\n    \"action\": \"submit\"\r\n}",
+              "raw": "// insert\r\n// {\r\n//     \"achievement_text\": \"<p>Melaksanakan kegiatan pembelajaran sesuai dengan kurikulum yang telah ditetapkan.</p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// update\r\n// {\r\n//     \"achievement_text\": \"<p> Belajar Matematika </p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n\r\n// update draft to submit\r\n{\r\n  \"action\": \"submit\",\r\n  \"achievement_text\": \"lsporan pelajaran mtk bab 7 s/d 9 okeh\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2218,6 +2208,182 @@
                 "user",
                 "quarter-tasks",
                 "2"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve Or Revision Querter",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_17nl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "// {\r\n//   \"quarter_task_detail_id\": 10,\r\n//   \"comment\": \"Mohon lengkapi bukti kegiatan.\",\r\n//   \"status\": 2 //revisi\r\n// }\r\n\r\n{\r\n  \"quarter_task_detail_id\": 10,\r\n  \"comment\": \"Laporan sudah sesuai dan disetujui.\",\r\n  \"status\": 1 //accept\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/quarter-task-details/comments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "quarter-task-details",
+                "comments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Quarter Task Comment",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0y89}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/quarter-task-details/9/comments",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "quarter-task-details",
+                "9",
+                "comments"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Inbox Module",
+      "item": [
+        {
+          "name": "Get Inbox",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0db4}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/inboxes",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "inboxes"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Inbox",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_1e6g}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/inboxes/:id/read",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "inboxes",
+                ":id",
+                "read"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "2"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read Inbox All",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_1e6g}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/inboxes/read-all",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "inboxes",
+                "read-all"
               ]
             }
           },
@@ -2443,6 +2609,82 @@
     },
     {
       "key": "json_web_token_02c7",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0tez",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0mma",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0hz8",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0cn3",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_08jf",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_044f",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_1dm8",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0w5f",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0dd2",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0p86",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_05g5",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0y89",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0fit",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_1e6g",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_108x",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_03av",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_1c7w",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_17nl",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0db4",
       "secret": true
     }
   ]

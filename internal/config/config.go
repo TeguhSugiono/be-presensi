@@ -13,25 +13,27 @@ type Config struct {
 	AppPort    string
 	AppBaseURL string
 
-	DBHost                         string
-	DBPort                         string
-	DBUser                         string
-	DBPassword                     string
-	DBName                         string
-	DBSSLMode                      string
-	DBTimezone                     string
-	ActivityCommentWhatsAppEnabled bool
+	DBHost                            string
+	DBPort                            string
+	DBUser                            string
+	DBPassword                        string
+	DBName                            string
+	DBSSLMode                         string
+	DBTimezone                        string
+	ActivityCommentWhatsAppEnabled    bool
+	QuarterTaskCommentWhatsAppEnabled bool
 }
 
 func Load() *Config {
 	_ = godotenv.Load()
 
 	return &Config{
-		AppName:                        getEnv("APP_NAME", "backend-presensi"),
-		AppEnv:                         getEnv("APP_ENV", "development"),
-		AppPort:                        getEnv("APP_PORT", "8080"),
-		AppBaseURL:                     getEnv("APP_BASE_URL", "http://localhost:8080"),
-		ActivityCommentWhatsAppEnabled: getEnvBool("ACTIVITY_COMMENT_WHATSAPP_ENABLED", false),
+		AppName:                           getEnv("APP_NAME", "backend-presensi"),
+		AppEnv:                            getEnv("APP_ENV", "development"),
+		AppPort:                           getEnv("APP_PORT", "8080"),
+		AppBaseURL:                        getEnv("APP_BASE_URL", "http://localhost:8080"),
+		ActivityCommentWhatsAppEnabled:    getEnvBool("ACTIVITY_COMMENT_WHATSAPP_ENABLED", false),
+		QuarterTaskCommentWhatsAppEnabled: getEnvBool("QUARTER_TASK_COMMENT_WHATSAPP_ENABLED", false),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),

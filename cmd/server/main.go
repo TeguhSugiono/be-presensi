@@ -62,6 +62,16 @@ import (
 	quarterTaskDetailRepository "be-presensi/internal/modules/quarter_task_detail/repository"
 	quarterTaskDetailService "be-presensi/internal/modules/quarter_task_detail/service"
 
+	quarterTaskCommentHandler "be-presensi/internal/modules/quarter_task_comment/handler"
+	quarterTaskCommentRepository "be-presensi/internal/modules/quarter_task_comment/repository"
+	quarterTaskCommentRoutes "be-presensi/internal/modules/quarter_task_comment/routes"
+	quarterTaskCommentService "be-presensi/internal/modules/quarter_task_comment/service"
+
+	inboxHandler "be-presensi/internal/modules/inbox/handler"
+	inboxRepository "be-presensi/internal/modules/inbox/repository"
+	inboxRoutes "be-presensi/internal/modules/inbox/routes"
+	inboxService "be-presensi/internal/modules/inbox/service"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -112,6 +122,25 @@ func main() {
 	// User Module
 	// =========================
 	userRepo := userRepository.NewUserRepository(db)
+
+	// =========================
+	// Inbox Module
+	// =========================
+
+	inboxRepo := inboxRepository.NewInboxRepository(db)
+
+	inboxSvc := inboxService.NewInboxService(
+		inboxRepo,
+	)
+
+	inboxHdl := inboxHandler.NewInboxHandler(
+		inboxSvc,
+	)
+
+	inboxRoutes.RegisterInboxRoutes(
+		router,
+		inboxHdl,
+	)
 
 	// =========================
 	// Notification Module
@@ -244,6 +273,7 @@ func main() {
 		dailyActivityRepo,
 		userRepo,
 		notificationSvc,
+		inboxSvc,
 	)
 
 	activityCommentHdl := activityCommentHandler.NewActivityCommentHandler(
@@ -256,6 +286,34 @@ func main() {
 		userRepo,
 		roleRepo,
 	)
+
+	// =========================
+	// Quarter Task Comment Module
+	// =========================
+
+	quarterTaskCommentRepo := quarterTaskCommentRepository.NewQuarterTaskCommentRepository(db)
+
+	quarterTaskCommentSvc := quarterTaskCommentService.NewQuarterTaskCommentService(
+		db,
+		cfg,
+		quarterTaskCommentRepo,
+		quarterTaskDetailRepo,
+		userRepo,
+		notificationSvc,
+		inboxSvc,
+	)
+
+	quarterTaskCommentHdl := quarterTaskCommentHandler.NewQuarterTaskCommentHandler(
+		quarterTaskCommentSvc,
+	)
+
+	quarterTaskCommentRoutes.RegisterQuarterTaskCommentRoutes(
+		router,
+		quarterTaskCommentHdl,
+		userRepo,
+		roleRepo,
+	)
+
 	// =========================
 	// Auth Module
 	// =========================

@@ -12,6 +12,7 @@ import (
 	"mime/multipart"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/disintegration/imaging"
 )
@@ -41,9 +42,14 @@ var (
 func SaveAttendancePhoto(
 	fileHeader *multipart.FileHeader,
 	category string,
+	attendanceDate time.Time,
 ) (string, error) {
 	if fileHeader == nil || fileHeader.Size <= 0 {
 		return "", ErrPhotoRequired
+	}
+
+	if attendanceDate.IsZero() {
+		return "", errors.New("attendance date is required")
 	}
 
 	if category != "check-in" && category != "check-out" {
@@ -129,7 +135,16 @@ func SaveAttendancePhoto(
 		currentQuality = initialQuality
 	}
 
-	dir := filepath.Join("assets", "attendance", category)
+	//dir := filepath.Join("assets", "attendance", category)
+
+	dir := filepath.Join(
+		"assets",
+		"attendance",
+		category,
+		attendanceDate.Format("2006"),
+		attendanceDate.Format("01"),
+	)
+
 	if err := os.MkdirAll(dir, 0750); err != nil {
 		return "", fmt.Errorf("create photo directory: %w", err)
 	}

@@ -56,9 +56,29 @@ func (h *AttendanceHandler) CheckIn(c *gin.Context) {
 		return
 	}
 
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	attendanceDate, err := time.ParseInLocation(
+		"2006-01-02",
+		req.CheckInDate,
+		loc,
+	)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"Format tanggal absensi tidak valid",
+		)
+		return
+	}
+
 	photoPath, err := attendanceStorage.SaveAttendancePhoto(
 		fileHeader,
 		"check-in",
+		attendanceDate,
 	)
 	if err != nil {
 		h.handlePhotoUploadError(c, err)
@@ -114,9 +134,29 @@ func (h *AttendanceHandler) CheckOut(c *gin.Context) {
 		return
 	}
 
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	attendanceDate, err := time.ParseInLocation(
+		"2006-01-02",
+		req.CheckOutDate,
+		loc,
+	)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"Format tanggal absensi tidak valid",
+		)
+		return
+	}
+
 	photoPath, err := attendanceStorage.SaveAttendancePhoto(
 		fileHeader,
 		"check-out",
+		attendanceDate,
 	)
 	if err != nil {
 		h.handlePhotoUploadError(c, err)
@@ -268,34 +308,6 @@ func (h *AttendanceHandler) FindAllPaginated(c *gin.Context) {
 
 	search := strings.TrimSpace(c.Query("search"))
 
-	// Optional date filter.
-	// var date *time.Time
-
-	// dateParam := strings.TrimSpace(c.Query("date"))
-
-	// if dateParam != "" {
-	// 	loc, err := time.LoadLocation("Asia/Jakarta")
-	// 	if err != nil {
-	// 		loc = time.FixedZone("WIB", 7*60*60)
-	// 	}
-
-	// 	parsedDate, err := time.ParseInLocation(
-	// 		"2006-01-02",
-	// 		dateParam,
-	// 		loc,
-	// 	)
-	// 	if err != nil {
-	// 		response.Error(
-	// 			c,
-	// 			http.StatusBadRequest,
-	// 			"invalid date format, use YYYY-MM-DD",
-	// 		)
-	// 		return
-	// 	}
-
-	// 	date = &parsedDate
-	// }
-
 	// Optional date range filter.
 	dateStartParam := strings.TrimSpace(c.Query("date_start"))
 	dateEndParam := strings.TrimSpace(c.Query("date_end"))
@@ -410,7 +422,6 @@ func (h *AttendanceHandler) FindAllPaginated(c *gin.Context) {
 			KeteranganIn:  &emptyString,
 			CheckOutPhoto: &emptyString,
 			KeteranganOut: &emptyString,
-			OutOfAreaNote: &emptyString,
 		}
 
 		// User ID.
@@ -447,10 +458,6 @@ func (h *AttendanceHandler) FindAllPaginated(c *gin.Context) {
 		item.CheckInLng = attendance.CheckInLng
 		item.IsOutOfAreaIn = attendance.IsOutOfAreaIn
 
-		if attendance.OutOfAreaNoteIn != nil {
-			item.OutOfAreaNoteIn = attendance.OutOfAreaNoteIn
-		}
-
 		if attendance.KeteranganIn != nil {
 			item.KeteranganIn = attendance.KeteranganIn
 		}
@@ -486,10 +493,6 @@ func (h *AttendanceHandler) FindAllPaginated(c *gin.Context) {
 		}
 
 		item.IsOutOfArea = attendance.IsOutOfArea
-
-		if attendance.OutOfAreaNote != nil {
-			item.OutOfAreaNote = attendance.OutOfAreaNote
-		}
 
 		// Audit information.
 		if attendance.CreatedAt != nil {
@@ -594,13 +597,7 @@ func (h *AttendanceHandler) handleAttendanceError(
 			err.Error(),
 		)
 
-	case errors.Is(err, service.ErrInvalidCoordinates),
-		errors.Is(err, service.ErrOutOfAreaNoteRequired):
-		response.Error(
-			c,
-			http.StatusBadRequest,
-			err.Error(),
-		)
+	case errors.Is(err, service.ErrInvalidCoordinates):
 
 	case errors.Is(err, service.ErrSchoolLocationUnavailable):
 		response.Error(

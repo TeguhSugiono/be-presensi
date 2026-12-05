@@ -14,7 +14,6 @@ type Attendance struct {
 	CheckInLng         float64    `gorm:"column:check_in_lng;type:numeric;not null"`
 	KeteranganIn       *string    `gorm:"column:keterangan_in;type:text"`
 	IsOutOfAreaIn      bool       `gorm:"column:is_out_of_area_in;not null;default:false"`
-	OutOfAreaNoteIn    *string    `gorm:"column:out_of_area_note_in;type:text"`
 	IsLate             bool       `gorm:"column:is_late;not null;default:false"`
 	CheckOutTime       *time.Time `gorm:"column:check_out_time"`
 	CheckOutPhoto      *string    `gorm:"column:check_out_photo;type:text"`
@@ -22,7 +21,6 @@ type Attendance struct {
 	CheckOutLng        *float64   `gorm:"column:check_out_lng;type:numeric"`
 	KeteranganOut      *string    `gorm:"column:keterangan_out;type:text"`
 	IsOutOfArea        bool       `gorm:"column:is_out_of_area;not null;default:false"`
-	OutOfAreaNote      *string    `gorm:"column:out_of_area_note;type:text"`
 	CreatedBy          *int64     `gorm:"column:created_by"`
 	CreatedAt          time.Time  `gorm:"column:created_at;not null"`
 	UpdatedBy          *int64     `gorm:"column:updated_by"`

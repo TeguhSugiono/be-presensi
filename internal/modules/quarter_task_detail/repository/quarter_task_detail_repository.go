@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"strings"
+	"time"
 
 	"be-presensi/internal/modules/quarter_task_detail/entity"
 
@@ -40,6 +41,11 @@ type QuarterTaskDetailRepository interface {
 		id int64,
 	) (*entity.QuarterTaskDetail, error)
 
+	FindByIDForUpdate(
+		ctx context.Context,
+		id int64,
+	) (*entity.QuarterTaskDetail, error)
+
 	FindAllByTask(
 		ctx context.Context,
 		quarterTaskID int64,
@@ -53,6 +59,14 @@ type QuarterTaskDetailRepository interface {
 		limit int,
 		offset int,
 	) ([]*entity.QuarterTaskDetail, int64, error)
+
+	UpdateReviewStatus(
+		ctx context.Context,
+		id int64,
+		status string,
+		updatedBy int64,
+		updatedAt time.Time,
+	) error
 }
 
 type quarterTaskDetailRepository struct {
@@ -172,10 +186,10 @@ func (r *quarterTaskDetailRepository) Update(
 	result := r.db.WithContext(ctx).
 		Model(&entity.QuarterTaskDetail{}).
 		Where(
-			"id = ? AND user_id = ? AND status = ? AND is_deleted = ?",
+			"id = ? AND user_id = ? AND status IN ? AND is_deleted = ?",
 			detail.ID,
 			detail.UserID,
-			"draft",
+			[]string{"draft", "revision"},
 			false,
 		).
 		Updates(map[string]interface{}{
@@ -204,6 +218,28 @@ func (r *quarterTaskDetailRepository) FindByID(
 	var detail entity.QuarterTaskDetail
 
 	err := r.db.WithContext(ctx).
+		Where(
+			"id = ? AND is_deleted = ?",
+			id,
+			false,
+		).
+		First(&detail).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &detail, nil
+}
+
+func (r *quarterTaskDetailRepository) FindByIDForUpdate(
+	ctx context.Context,
+	id int64,
+) (*entity.QuarterTaskDetail, error) {
+	var detail entity.QuarterTaskDetail
+
+	err := r.db.WithContext(ctx).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where(
 			"id = ? AND is_deleted = ?",
 			id,
@@ -317,4 +353,36 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsPaginated(
 	}
 
 	return details, total, nil
+}
+
+func (r *quarterTaskDetailRepository) UpdateReviewStatus(
+	ctx context.Context,
+	id int64,
+	status string,
+	updatedBy int64,
+	updatedAt time.Time,
+) error {
+	result := r.db.WithContext(ctx).
+		Model(&entity.QuarterTaskDetail{}).
+		Where(
+			"id = ? AND status = ? AND is_deleted = ?",
+			id,
+			"submitted",
+			false,
+		).
+		Updates(map[string]interface{}{
+			"status":     status,
+			"updated_by": updatedBy,
+			"updated_at": updatedAt,
+		})
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+
+	return nil
 }
