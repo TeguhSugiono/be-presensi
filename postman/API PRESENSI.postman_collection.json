@@ -419,6 +419,16 @@
         {
           "name": "Login User",
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "POST",
             "header": [],
             "body": {
@@ -930,7 +940,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0db4}}",
+                  "value": "{{json_web_token_0rl4}}",
                   "type": "string"
                 }
               ]
@@ -942,12 +952,12 @@
               "formdata": [
                 {
                   "key": "check_in_date",
-                  "value": "2026-12-05",
+                  "value": "2026-12-13",
                   "type": "text"
                 },
                 {
                   "key": "check_in_time",
-                  "value": "21:25:00",
+                  "value": "14:05:00",
                   "type": "text"
                 },
                 {
@@ -1066,7 +1076,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_02c7}}",
+                  "value": "{{json_web_token_09ta}}",
                   "type": "string"
                 }
               ]
@@ -1074,7 +1084,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/attendances/paginated?date_start=2026-11-26&date_end=2026-11-26&page=1&per_page=10",
+              "raw": "http://localhost:8080/api/attendances/paginated?page=1&per_page=10&date_start=2026-12-11&date_end=2026-12-13",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -1087,14 +1097,6 @@
               ],
               "query": [
                 {
-                  "key": "date_start",
-                  "value": "2026-11-26"
-                },
-                {
-                  "key": "date_end",
-                  "value": "2026-11-26"
-                },
-                {
                   "key": "page",
                   "value": "1"
                 },
@@ -1106,6 +1108,14 @@
                   "key": "search",
                   "value": "Datang tepat waktu",
                   "disabled": true
+                },
+                {
+                  "key": "date_start",
+                  "value": "2026-12-11"
+                },
+                {
+                  "key": "date_end",
+                  "value": "2026-12-13"
                 }
               ]
             }
@@ -1276,7 +1286,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_15mp}}",
+                  "value": "{{json_web_token_09ta}}",
                   "type": "string"
                 }
               ]
@@ -1373,6 +1383,46 @@
                   "key": "date_end",
                   "value": "2026-11-15"
                 }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Attendance Update Admin",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "//Cekin\r\n//status 1 hadir \r\n// status 2 tidak hadir\r\n\r\n// {\r\n//   \"user_id\": 9,\r\n//   \"attendance_date\": \"2026-12-13\",\r\n//   \"status_in\": 1,\r\n//   \"description\": \"Koreksi status kehadiran\"\r\n// }\r\n\r\n//cekout\r\n// {\r\n//   \"user_id\": 9,\r\n//   \"attendance_date\": \"2026-12-13\",\r\n//   \"status_out\": 2,\r\n//   \"description\": \"Guru tidak melakukan check-out\"\r\n// }\r\n\r\n\r\n// {\r\n//   \"user_id\": 9,\r\n//   \"attendance_date\": \"2026-12-13\",\r\n//   \"status_in\": 2,\r\n//   \"status_out\": 1,\r\n//   \"description\": \"Koreksi status kehadiran sekaligus\"\r\n// }\r\n\r\n\r\n// {\r\n//   \"user_id\": 9,\r\n//   \"attendance_date\": \"2026-12-13\",\r\n//   \"status_in\": 3,\r\n//   \"description\": \"Testing invalid status\"\r\n// }\r\n\r\n{\r\n  \"user_id\": 9,\r\n  \"attendance_date\": \"2026-12-13\",\r\n  \"status_in\": 2,\r\n  \"status_out\": 1,\r\n  \"description\": \"Testing No-op\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/attendances/admin-update",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "attendances",
+                "admin-update"
               ]
             }
           },
@@ -1548,7 +1598,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_17sh}}",
+                  "value": "{{json_web_token_12t5}}",
                   "type": "string"
                 }
               ]
@@ -1635,7 +1685,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0db4}}",
+                  "value": "{{json_web_token_0rl4}}",
                   "type": "string"
                 }
               ]
@@ -1644,7 +1694,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// Simpan Sebagai draft\r\n\r\n// {\r\n//     //\"activity_date\": \"2026-10-31\",\r\n//     \"description\": \"Belajar PPKN\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// Simpan Sebagai submit\r\n// lock daily\r\n\r\n\r\n\r\n{\r\n    //\"activity_date\": \"2026-10-31\",\r\n  \"description\": \"Belajar MATEMATIKA Halaman 1 Bab 3 s/d 7 dari jam 2 s.d 4\",\r\n  \"action\": \"submit\"\r\n}\r\n\r\n\r\n{\r\n    \"description\": \"Mengerjakan laporan administrasi sekolah, melakukan pemeriksaan data siswa, memperbarui rekapitulasi administrasi, dan menyelesaikan laporan harian.\",\r\n    \"action\": \"submit\"\r\n}\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n",
+              "raw": "// Simpan Sebagai draft\r\n\r\n// {\r\n//     //\"activity_date\": \"2026-10-31\",\r\n//     \"description\": \"Belajar PPKN\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// Simpan Sebagai submit\r\n// lock daily\r\n\r\n\r\n\r\n{\r\n    //\"activity_date\": \"2026-10-31\",\r\n  \"description\": \"Belajar MATEMATIKA Halaman 1 Bab 3 s/d 7 dari jam 2 s.d 4\",\r\n  \"action\": \"submit\"\r\n}\r\n\r\n\r\n// {\r\n//     \"description\": \"Mengerjakan laporan administrasi sekolah, melakukan pemeriksaan data siswa, memperbarui rekapitulasi administrasi, dan menyelesaikan laporan harian.\",\r\n//     \"action\": \"submit\"\r\n// }\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1675,7 +1725,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_17nl}}",
+                  "value": "{{json_web_token_06gl}}",
                   "type": "string"
                 }
               ]
@@ -1684,7 +1734,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n    \"daily_activity_id\": 17,\r\n    \"comment\": \"Aktivitas harian telah diperiksa dan disetujui.\",\r\n    \"status\": 1\r\n}\r\n\r\n\r\n//guru harus memperbaiki deskripsi\r\n// {\r\n//     \"daily_activity_id\": 17,\r\n//     \"comment\": \"Tolong Perbaharui lagi\",\r\n//     \"status\": 2\r\n// }",
+              "raw": "// {\r\n//     \"daily_activity_id\": 19,\r\n//     \"comment\": \"Aktivitas harian telah diperiksa dan disetujui.\",\r\n//     \"status\": 1\r\n// }\r\n\r\n\r\n//guru harus memperbaiki deskripsi\r\n{\r\n    \"daily_activity_id\": 19,\r\n    \"comment\": \"Tolong Perbaharui lagi\",\r\n    \"status\": 2\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1928,7 +1978,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0s7t}}",
+                  "value": "{{json_web_token_06gl}}",
                   "type": "string"
                 }
               ]
@@ -2180,7 +2230,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0db4}}",
+                  "value": "{{json_web_token_0yaf}}",
                   "type": "string"
                 }
               ]
@@ -2189,7 +2239,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// insert\r\n// {\r\n//     \"achievement_text\": \"<p>Melaksanakan kegiatan pembelajaran sesuai dengan kurikulum yang telah ditetapkan.</p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// update\r\n// {\r\n//     \"achievement_text\": \"<p> Belajar Matematika </p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n\r\n// update draft to submit\r\n{\r\n  \"action\": \"submit\",\r\n  \"achievement_text\": \"lsporan pelajaran mtk bab 7 s/d 9 okeh\"\r\n}",
+              "raw": "// insert\r\n// {\r\n//     \"achievement_text\": \"<p>Melaksanakan kegiatan pembelajaran sesuai dengan kurikulum yang telah ditetapkan.</p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n// update\r\n// {\r\n//     \"achievement_text\": \"<p> Belajar Matematika Draft</p>\",\r\n//     \"action\": \"draft\"\r\n// }\r\n\r\n\r\n// update draft to submit\r\n{\r\n  \"action\": \"submit\",\r\n  \"achievement_text\": \"<p> Belajar Matematika Halaman 5 s/d 20 Update Submit</p>\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2221,7 +2271,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_17nl}}",
+                  "value": "{{json_web_token_06gl}}",
                   "type": "string"
                 }
               ]
@@ -2230,7 +2280,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// {\r\n//   \"quarter_task_detail_id\": 10,\r\n//   \"comment\": \"Mohon lengkapi bukti kegiatan.\",\r\n//   \"status\": 2 //revisi\r\n// }\r\n\r\n{\r\n  \"quarter_task_detail_id\": 10,\r\n  \"comment\": \"Laporan sudah sesuai dan disetujui.\",\r\n  \"status\": 1 //accept\r\n}",
+              "raw": "// {\r\n//   \"quarter_task_detail_id\": 11,\r\n//   \"comment\": \"Mohon lengkapi bukti kegiatan.\",\r\n//   \"status\": 2 //revisi\r\n// }\r\n\r\n{\r\n  \"quarter_task_detail_id\": 11,\r\n  \"comment\": \"Laporan sudah sesuai dan disetujui.\",\r\n  \"status\": 1 //accept\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2298,7 +2348,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0db4}}",
+                  "value": "{{json_web_token_0vzu}}",
                   "type": "string"
                 }
               ]
@@ -2321,6 +2371,37 @@
           "response": []
         },
         {
+          "name": "Get Unread Inbox",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0vzu}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/inboxes/unread-count",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "inboxes",
+                "unread-count"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Read Inbox",
           "request": {
             "auth": {
@@ -2328,7 +2409,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_1e6g}}",
+                  "value": "{{json_web_token_0vzu}}",
                   "type": "string"
                 }
               ]
@@ -2351,7 +2432,7 @@
               "variable": [
                 {
                   "key": "id",
-                  "value": "2"
+                  "value": "13"
                 }
               ]
             }
@@ -2384,6 +2465,251 @@
                 "api",
                 "inboxes",
                 "read-all"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Report",
+      "item": [
+        {
+          "name": "Attendance Export Excel",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0vzu}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/attendances/export/excel?date_start=2026-12-01&date_end=2026-12-13",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "attendances",
+                "export",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "date_start",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "date_end",
+                  "value": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Attendance Export PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/attendances/export/pdf?date_start=2026-12-01&date_end=2026-12-13",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "attendances",
+                "export",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "date_start",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "date_end",
+                  "value": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Daily Export Excel",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/daily-activities/export/excel",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "daily-activities",
+                "export",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "3",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Daily Export PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/daily-activities/export/pdf",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "daily-activities",
+                "export",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "3",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Quertar Export Excel",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/excel",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "quarter-task-submissions",
+                "export",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "3",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Quertar Export PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_06gl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "quarter-task-submissions",
+                "export",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "3",
+                  "disabled": true
+                }
               ]
             }
           },
@@ -2685,6 +3011,34 @@
     },
     {
       "key": "json_web_token_0db4",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_12t5",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0vzu",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_06gl",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0yaf",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_09ta",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_1cl2",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0rl4",
       "secret": true
     }
   ]
