@@ -19,6 +19,11 @@ func RegisterInboxRoutes(
 		inboxHandler.GetMyInboxes,
 	)
 
+	group.GET(
+		"/unread-count",
+		inboxHandler.GetUnreadCount,
+	)
+
 	group.PATCH(
 		"/:id/read",
 		inboxHandler.MarkAsRead,

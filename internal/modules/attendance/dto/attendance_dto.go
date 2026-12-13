@@ -19,23 +19,26 @@ type CheckOutAttendanceRequest struct {
 }
 
 type AttendanceResponse struct {
-	ID                 int64    `json:"id"`
-	UserID             int64    `json:"user_id"`
-	AttendanceDate     string   `json:"attendance_date"`
-	ScheduledStartTime *string  `json:"scheduled_start_time"`
-	ScheduledEndTime   *string  `json:"scheduled_end_time"`
-	CheckInTime        string   `json:"check_in_time"`
-	CheckInPhoto       string   `json:"check_in_photo"`
-	CheckInLat         float64  `json:"check_in_lat"`
-	CheckInLng         float64  `json:"check_in_lng"`
-	IsOutOfAreaIn      bool     `json:"is_out_of_area_in"`
-	KeteranganIn       *string  `json:"keterangan_in"`
-	IsLate             bool     `json:"is_late"`
-	CheckOutTime       *string  `json:"check_out_time"`
-	CheckOutPhoto      *string  `json:"check_out_photo"`
-	CheckOutLat        *float64 `json:"check_out_lat"`
-	CheckOutLng        *float64 `json:"check_out_lng"`
-	IsOutOfArea        bool     `json:"is_out_of_area"`
+	ID                 int64   `json:"id"`
+	UserID             int64   `json:"user_id"`
+	AttendanceDate     string  `json:"attendance_date"`
+	DayName            string  `json:"day_name"`
+	ScheduledStartTime *string `json:"scheduled_start_time"`
+	ScheduledEndTime   *string `json:"scheduled_end_time"`
+
+	CheckInTime  *string  `json:"check_in_time"`
+	CheckInPhoto *string  `json:"check_in_photo"`
+	CheckInLat   *float64 `json:"check_in_lat"`
+	CheckInLng   *float64 `json:"check_in_lng"`
+
+	IsOutOfAreaIn bool     `json:"is_out_of_area_in"`
+	KeteranganIn  *string  `json:"keterangan_in"`
+	IsLate        bool     `json:"is_late"`
+	CheckOutTime  *string  `json:"check_out_time"`
+	CheckOutPhoto *string  `json:"check_out_photo"`
+	CheckOutLat   *float64 `json:"check_out_lat"`
+	CheckOutLng   *float64 `json:"check_out_lng"`
+	IsOutOfArea   bool     `json:"is_out_of_area"`
 
 	KeteranganOut *string `json:"keterangan_out"`
 	CreatedAt     string  `json:"created_at"`
@@ -43,32 +46,36 @@ type AttendanceResponse struct {
 }
 
 type AttendanceListResponse struct {
-	ID                 *int64   `json:"id"`
-	UserID             int64    `json:"user_id"`
-	UserName           string   `json:"user_name"`
-	AttendanceDate     *string  `json:"attendance_date"`
-	ScheduledStartTime *string  `json:"scheduled_start_time"`
-	ScheduledEndTime   *string  `json:"scheduled_end_time"`
-	CheckInTime        *string  `json:"check_in_time"`
-	CheckInPhoto       *string  `json:"check_in_photo"`
-	CheckInLat         *float64 `json:"check_in_lat"`
-	CheckInLng         *float64 `json:"check_in_lng"`
-	IsOutOfAreaIn      *bool    `json:"is_out_of_area_in"`
-	KeteranganIn       *string  `json:"keterangan_in"`
-	IsLate             *bool    `json:"is_late"`
-	CheckOutTime       *string  `json:"check_out_time"`
-	CheckOutPhoto      *string  `json:"check_out_photo"`
-	CheckOutLat        *float64 `json:"check_out_lat"`
-	CheckOutLng        *float64 `json:"check_out_lng"`
-	KeteranganOut      *string  `json:"keterangan_out"`
-	IsOutOfArea        *bool    `json:"is_out_of_area"`
-	CreatedAt          *string  `json:"created_at"`
-	UpdatedAt          *string  `json:"updated_at"`
+	ID                 *int64  `json:"id"`
+	UserID             int64   `json:"user_id"`
+	UserName           string  `json:"user_name"`
+	AttendanceDate     *string `json:"attendance_date"`
+	DayName            string  `json:"day_name"`
+	ScheduledStartTime *string `json:"scheduled_start_time"`
+	ScheduledEndTime   *string `json:"scheduled_end_time"`
+
+	CheckInTime  *string  `json:"check_in_time"`
+	CheckInPhoto *string  `json:"check_in_photo"`
+	CheckInLat   *float64 `json:"check_in_lat"`
+	CheckInLng   *float64 `json:"check_in_lng"`
+
+	IsOutOfAreaIn *bool    `json:"is_out_of_area_in"`
+	KeteranganIn  *string  `json:"keterangan_in"`
+	IsLate        *bool    `json:"is_late"`
+	CheckOutTime  *string  `json:"check_out_time"`
+	CheckOutPhoto *string  `json:"check_out_photo"`
+	CheckOutLat   *float64 `json:"check_out_lat"`
+	CheckOutLng   *float64 `json:"check_out_lng"`
+	KeteranganOut *string  `json:"keterangan_out"`
+	IsOutOfArea   *bool    `json:"is_out_of_area"`
+	CreatedAt     *string  `json:"created_at"`
+	UpdatedAt     *string  `json:"updated_at"`
 }
 
 type AttendanceCheckInDetailResponse struct {
 	ID             int64   `json:"id"`
 	AttendanceDate string  `json:"attendance_date"`
+	DayName        string  `json:"day_name"`
 	CheckInTime    string  `json:"check_in_time"`
 	PhotoURL       string  `json:"photo_url"`
 	Latitude       float64 `json:"latitude"`
@@ -79,6 +86,7 @@ type AttendanceCheckInDetailResponse struct {
 type AttendanceCheckOutDetailResponse struct {
 	ID             int64   `json:"id"`
 	AttendanceDate string  `json:"attendance_date"`
+	DayName        string  `json:"day_name"`
 	CheckOutTime   string  `json:"check_out_time"`
 	PhotoURL       string  `json:"photo_url"`
 	Latitude       float64 `json:"latitude"`
@@ -89,6 +97,7 @@ type AttendanceCheckOutDetailResponse struct {
 type AttendanceTodayResponse struct {
 	ID             *int64  `json:"id"`
 	AttendanceDate *string `json:"attendance_date"`
+	DayName        string  `json:"day_name"`
 
 	CheckInTime   *string  `json:"check_in_time"`
 	PhotoURLIn    *string  `json:"photo_url_in"`
@@ -119,4 +128,12 @@ type AttendanceSummaryRangeResponse struct {
 	ClockIn     int64  `json:"clock_in"`
 	ClockOut    int64  `json:"clock_out"`
 	NotAttended int64  `json:"not_attended"`
+}
+
+type AdminUpdateAttendanceRequest struct {
+	UserID         int64  `json:"user_id" binding:"required"`
+	AttendanceDate string `json:"attendance_date" binding:"required"`
+	StatusIn       *int16 `json:"status_in"`
+	StatusOut      *int16 `json:"status_out"`
+	Description    string `json:"description" binding:"required"`
 }

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"errors"
 	"math"
 	"net/http"
@@ -16,6 +17,9 @@ import (
 	"be-presensi/internal/response"
 
 	attendanceStorage "be-presensi/internal/modules/attendance/storage"
+
+	"github.com/jung-kurt/gofpdf"
+	"github.com/xuri/excelize/v2"
 
 	"github.com/gin-gonic/gin"
 )
@@ -429,8 +433,21 @@ func (h *AttendanceHandler) FindAllPaginated(c *gin.Context) {
 
 		// Attendance date.
 		if attendance.AttendanceDate != nil {
-			value := attendance.AttendanceDate.In(loc).Format("2006-01-02")
+			attendanceDate := attendance.AttendanceDate.In(loc)
+			value := attendanceDate.Format("2006-01-02")
 			item.AttendanceDate = &value
+			item.DayName = attendanceDayName(attendanceDate)
+
+			if attendanceDate.Weekday() == time.Sunday {
+				if attendance.CheckInTime == nil {
+					libur := "Libur"
+					item.CheckInTime = &libur
+				}
+				if attendance.CheckOutTime == nil {
+					libur := "Libur"
+					item.CheckOutTime = &libur
+				}
+			}
 		}
 
 		// Check-in information.
@@ -606,6 +623,13 @@ func (h *AttendanceHandler) handleAttendanceError(
 			err.Error(),
 		)
 
+	case errors.Is(err, service.ErrInvalidAttendanceStatus),
+		errors.Is(err, service.ErrAttendanceStatusRequired):
+		response.Error(c, http.StatusBadRequest, err.Error())
+
+	case errors.Is(err, service.ErrAttendanceAdminOnly):
+		response.Error(c, http.StatusForbidden, err.Error())
+
 	default:
 		// Detail error dicatat di server, bukan dibocorkan ke client.
 		c.Error(err)
@@ -660,18 +684,34 @@ func (h *AttendanceHandler) getAttendanceDetail(
 	}
 
 	switch detailType {
+
 	case "check-in":
+		if attendance.CheckInTime == nil ||
+			attendance.CheckInPhoto == nil ||
+			attendance.CheckInLat == nil ||
+			attendance.CheckInLng == nil {
+			response.Error(c, http.StatusNotFound, "check-in detail not found")
+			return
+		}
+
+		loc, _ := time.LoadLocation("Asia/Jakarta")
+		if loc == nil {
+			loc = time.FixedZone("WIB", 7*60*60)
+		}
+		attendanceDate := attendance.AttendanceDate.In(loc)
+
 		response.Success(
 			c,
 			http.StatusOK,
 			"check-in detail retrieved successfully",
 			dto.AttendanceCheckInDetailResponse{
 				ID:             attendance.ID,
-				AttendanceDate: attendance.AttendanceDate.Format("2006-01-02"),
-				CheckInTime:    attendance.CheckInTime.Format("2006-01-02 15:04:05"),
+				AttendanceDate: attendanceDate.Format("2006-01-02"),
+				DayName:        attendanceDayName(attendanceDate),
+				CheckInTime:    attendance.CheckInTime.In(loc).Format("2006-01-02 15:04:05"),
 				PhotoURL:       h.appBaseURL + "/api/attendances/" + strconv.FormatInt(attendance.ID, 10) + "/check-in-photo",
-				Latitude:       attendance.CheckInLat,
-				Longitude:      attendance.CheckInLng,
+				Latitude:       *attendance.CheckInLat,
+				Longitude:      *attendance.CheckInLng,
 				Keterangan:     attendance.KeteranganIn,
 			},
 		)
@@ -685,14 +725,21 @@ func (h *AttendanceHandler) getAttendanceDetail(
 			return
 		}
 
+		loc, _ := time.LoadLocation("Asia/Jakarta")
+		if loc == nil {
+			loc = time.FixedZone("WIB", 7*60*60)
+		}
+		attendanceDate := attendance.AttendanceDate.In(loc)
+
 		response.Success(
 			c,
 			http.StatusOK,
 			"check-out detail retrieved successfully",
 			dto.AttendanceCheckOutDetailResponse{
 				ID:             attendance.ID,
-				AttendanceDate: attendance.AttendanceDate.Format("2006-01-02"),
-				CheckOutTime:   attendance.CheckOutTime.Format("2006-01-02 15:04:05"),
+				AttendanceDate: attendanceDate.Format("2006-01-02"),
+				DayName:        attendanceDayName(attendanceDate),
+				CheckOutTime:   attendance.CheckOutTime.In(loc).Format("2006-01-02 15:04:05"),
 				PhotoURL:       h.appBaseURL + "/api/attendances/" + strconv.FormatInt(attendance.ID, 10) + "/check-out-photo",
 				Latitude:       *attendance.CheckOutLat,
 				Longitude:      *attendance.CheckOutLng,
@@ -884,4 +931,751 @@ func (h *AttendanceHandler) GetSummaryRange(c *gin.Context) {
 		"attendance summary range retrieved successfully",
 		summary,
 	)
+}
+
+// AdminUpdateAttendance godoc
+// PUT /api/attendances/admin-update
+func (h *AttendanceHandler) AdminUpdateAttendance(c *gin.Context) {
+	adminID, ok := middleware.GetUserID(c)
+	if !ok || adminID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid authenticated user")
+		return
+	}
+
+	var req dto.AdminUpdateAttendanceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "invalid attendance update request")
+		return
+	}
+
+	attendance, err := h.attendanceService.AdminUpdateAttendance(
+		c.Request.Context(),
+		adminID,
+		req,
+	)
+	if err != nil {
+		h.handleAttendanceError(c, err)
+		return
+	}
+
+	response.Success(
+		c,
+		http.StatusOK,
+		"attendance updated successfully",
+		dto.ToAttendanceResponse(attendance, h.appBaseURL),
+	)
+}
+
+func attendanceDayName(value time.Time) string {
+	dayNames := [...]string{
+		"Minggu",
+		"Senin",
+		"Selasa",
+		"Rabu",
+		"Kamis",
+		"Jumat",
+		"Sabtu",
+	}
+	return dayNames[value.Weekday()]
+}
+
+// ExportExcel godoc
+// GET /api/attendances/export/excel
+func (h *AttendanceHandler) ExportExcel(c *gin.Context) {
+	userID, ok := middleware.GetUserID(c)
+	if !ok || userID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid authenticated user")
+		return
+	}
+
+	// Rentang tanggal wajib diisi.
+	dateStartParam := strings.TrimSpace(c.Query("date_start"))
+	dateEndParam := strings.TrimSpace(c.Query("date_end"))
+
+	if dateStartParam == "" || dateEndParam == "" {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"date_start and date_end are required",
+		)
+		return
+	}
+
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	dateStart, err := time.ParseInLocation(
+		"2006-01-02",
+		dateStartParam,
+		loc,
+	)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"invalid date_start format, use YYYY-MM-DD",
+		)
+		return
+	}
+
+	dateEnd, err := time.ParseInLocation(
+		"2006-01-02",
+		dateEndParam,
+		loc,
+	)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"invalid date_end format, use YYYY-MM-DD",
+		)
+		return
+	}
+
+	if dateStart.After(dateEnd) {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"date_start must be less than or equal to date_end",
+		)
+		return
+	}
+
+	// User ID opsional untuk Admin.
+	var selectedUserID int64
+
+	userIDParam := strings.TrimSpace(c.Query("user_id"))
+	if userIDParam != "" {
+		selectedUserID, err = strconv.ParseInt(userIDParam, 10, 64)
+		if err != nil || selectedUserID <= 0 {
+			response.Error(
+				c,
+				http.StatusBadRequest,
+				"invalid user_id",
+			)
+			return
+		}
+	}
+
+	attendances, err := h.attendanceService.FindAllForExport(
+		c.Request.Context(),
+		userID,
+		selectedUserID,
+		dateStart,
+		dateEnd,
+	)
+	if err != nil {
+		c.Error(err)
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to retrieve attendance export data",
+		)
+		return
+	}
+
+	// Membuat workbook Excel.
+	file := excelize.NewFile()
+	defer func() {
+		_ = file.Close()
+	}()
+
+	sheetName := "Laporan Absensi"
+
+	if err := file.SetSheetName("Sheet1", sheetName); err != nil {
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to prepare Excel sheet",
+		)
+		return
+	}
+
+	headers := []string{
+		"No",
+		"Tanggal",
+		"Hari",
+		"Nama Pegawai",
+		"Jadwal Masuk",
+		"Jadwal Pulang",
+		"Jam Masuk",
+		"Keterangan Masuk",
+		"Jam Pulang",
+		"Keterangan Pulang",
+	}
+
+	for i, header := range headers {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+		if err := file.SetCellValue(sheetName, cell, header); err != nil {
+			response.Error(
+				c,
+				http.StatusInternalServerError,
+				"failed to write Excel header",
+			)
+			return
+		}
+	}
+
+	// Style header.
+	headerStyle, err := file.NewStyle(&excelize.Style{
+		Font: &excelize.Font{
+			Bold:  true,
+			Color: "FFFFFF",
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"4472C4"},
+			Pattern: 1,
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+		Border: []excelize.Border{
+			{
+				Type:  "bottom",
+				Color: "000000",
+				Style: 1,
+			},
+		},
+	})
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to create Excel style",
+		)
+		return
+	}
+
+	if err := file.SetCellStyle(
+		sheetName,
+		"A1",
+		"J1",
+		headerStyle,
+	); err != nil {
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to apply Excel style",
+		)
+		return
+	}
+
+	// Style isi tabel.
+	bodyStyle, err := file.NewStyle(&excelize.Style{
+		Alignment: &excelize.Alignment{
+			Vertical: "center",
+		},
+		Border: []excelize.Border{
+			{Type: "bottom", Color: "D9E1F2", Style: 1},
+		},
+	})
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to create Excel body style",
+		)
+		return
+	}
+
+	for i, attendance := range attendances {
+		row := i + 2
+
+		attendanceDate := time.Time{}
+		dayName := "-"
+		dateValue := "-"
+
+		if attendance.AttendanceDate != nil {
+			attendanceDate = attendance.AttendanceDate.In(loc)
+			dateValue = attendanceDate.Format("02-01-2006")
+			dayName = attendanceDayName(attendanceDate)
+		}
+
+		checkIn := "-"
+		checkOut := "-"
+
+		if attendance.CheckInTime != nil {
+			checkIn = attendance.CheckInTime.In(loc).Format("15:04:05")
+		} else if attendance.AttendanceDate != nil &&
+			attendanceDate.Weekday() == time.Sunday {
+			checkIn = "Libur"
+		}
+
+		if attendance.CheckOutTime != nil {
+			checkOut = attendance.CheckOutTime.In(loc).Format("15:04:05")
+		} else if attendance.AttendanceDate != nil &&
+			attendanceDate.Weekday() == time.Sunday {
+			checkOut = "Libur"
+		}
+
+		scheduledStart := "-"
+		if attendance.ScheduledStartTime != nil {
+			scheduledStart = *attendance.ScheduledStartTime
+		}
+
+		scheduledEnd := "-"
+		if attendance.ScheduledEndTime != nil {
+			scheduledEnd = *attendance.ScheduledEndTime
+		}
+
+		keteranganIn := "-"
+		if attendance.KeteranganIn != nil &&
+			strings.TrimSpace(*attendance.KeteranganIn) != "" {
+			keteranganIn = *attendance.KeteranganIn
+		}
+
+		keteranganOut := "-"
+		if attendance.KeteranganOut != nil &&
+			strings.TrimSpace(*attendance.KeteranganOut) != "" {
+			keteranganOut = *attendance.KeteranganOut
+		}
+
+		values := []interface{}{
+			i + 1,
+			dateValue,
+			dayName,
+			attendance.UserName,
+			scheduledStart,
+			scheduledEnd,
+			checkIn,
+			keteranganIn,
+			checkOut,
+			keteranganOut,
+		}
+
+		for col, value := range values {
+			cell, _ := excelize.CoordinatesToCellName(col+1, row)
+
+			if err := file.SetCellValue(sheetName, cell, value); err != nil {
+				response.Error(
+					c,
+					http.StatusInternalServerError,
+					"failed to write Excel data",
+				)
+				return
+			}
+		}
+	}
+
+	if len(attendances) > 0 {
+		if err := file.SetCellStyle(
+			sheetName,
+			"A2",
+			"J"+strconv.Itoa(len(attendances)+1),
+			bodyStyle,
+		); err != nil {
+			response.Error(
+				c,
+				http.StatusInternalServerError,
+				"failed to apply Excel body style",
+			)
+			return
+		}
+	}
+
+	// Lebar kolom.
+	columnWidths := map[string]float64{
+		"A": 8,
+		"B": 15,
+		"C": 15,
+		"D": 28,
+		"E": 16,
+		"F": 16,
+		"G": 16,
+		"H": 28,
+		"I": 16,
+		"J": 28,
+	}
+
+	for column, width := range columnWidths {
+		if err := file.SetColWidth(sheetName, column, column, width); err != nil {
+			response.Error(
+				c,
+				http.StatusInternalServerError,
+				"failed to set Excel column width",
+			)
+			return
+		}
+	}
+
+	_ = file.SetRowHeight(sheetName, 1, 25)
+	_ = file.SetPanes(sheetName, &excelize.Panes{
+		Freeze:      true,
+		Split:       false,
+		XSplit:      0,
+		YSplit:      1,
+		TopLeftCell: "A2",
+		ActivePane:  "bottomLeft",
+	})
+
+	buffer, err := file.WriteToBuffer()
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to generate Excel file",
+		)
+		return
+	}
+
+	filename := "laporan_absensi_" +
+		dateStart.Format("20060102") + "_" +
+		dateEnd.Format("20060102") + ".xlsx"
+
+	c.Header(
+		"Content-Disposition",
+		`attachment; filename="`+filename+`"`,
+	)
+	c.Header(
+		"Content-Type",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	)
+	c.Header("Cache-Control", "no-store")
+
+	c.Data(
+		http.StatusOK,
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		buffer.Bytes(),
+	)
+}
+
+// ExportPDF godoc
+// GET /api/attendances/export/pdf
+func (h *AttendanceHandler) ExportPDF(c *gin.Context) {
+	userID, ok := middleware.GetUserID(c)
+	if !ok || userID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid authenticated user")
+		return
+	}
+
+	// Rentang tanggal wajib diisi.
+	dateStartParam := strings.TrimSpace(c.Query("date_start"))
+	dateEndParam := strings.TrimSpace(c.Query("date_end"))
+
+	if dateStartParam == "" || dateEndParam == "" {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"date_start and date_end are required",
+		)
+		return
+	}
+
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	dateStart, err := time.ParseInLocation(
+		"2006-01-02",
+		dateStartParam,
+		loc,
+	)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"invalid date_start format, use YYYY-MM-DD",
+		)
+		return
+	}
+
+	dateEnd, err := time.ParseInLocation(
+		"2006-01-02",
+		dateEndParam,
+		loc,
+	)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"invalid date_end format, use YYYY-MM-DD",
+		)
+		return
+	}
+
+	if dateStart.After(dateEnd) {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"date_start must be less than or equal to date_end",
+		)
+		return
+	}
+
+	// User ID opsional untuk Admin.
+	var selectedUserID int64
+
+	userIDParam := strings.TrimSpace(c.Query("user_id"))
+	if userIDParam != "" {
+		selectedUserID, err = strconv.ParseInt(userIDParam, 10, 64)
+		if err != nil || selectedUserID <= 0 {
+			response.Error(
+				c,
+				http.StatusBadRequest,
+				"invalid user_id",
+			)
+			return
+		}
+	}
+
+	// Ambil data absensi menggunakan service yang sama dengan Excel.
+	attendances, err := h.attendanceService.FindAllForExport(
+		c.Request.Context(),
+		userID,
+		selectedUserID,
+		dateStart,
+		dateEnd,
+	)
+	if err != nil {
+		c.Error(err)
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to retrieve attendance export data",
+		)
+		return
+	}
+
+	// Membuat PDF A4 landscape.
+	pdf := gofpdf.New("L", "mm", "A4", "")
+	pdf.SetMargins(8, 8, 8)
+	pdf.SetAutoPageBreak(true, 8)
+	pdf.SetTitle("Laporan Absensi", false)
+
+	pdf.AddPage()
+
+	pageWidth, pageHeight := pdf.GetPageSize()
+
+	// Judul laporan.
+	pdf.SetFont("Arial", "B", 14)
+	pdf.CellFormat(
+		0,
+		8,
+		"LAPORAN ABSENSI",
+		"",
+		1,
+		"C",
+		false,
+		0,
+		"",
+	)
+
+	pdf.SetFont("Arial", "", 9)
+	pdf.CellFormat(
+		0,
+		6,
+		"Periode: "+dateStart.Format("02-01-2006")+
+			" s/d "+dateEnd.Format("02-01-2006"),
+		"",
+		1,
+		"C",
+		false,
+		0,
+		"",
+	)
+
+	pdf.Ln(4)
+
+	// Lebar kolom total disesuaikan dengan halaman A4 landscape.
+	headers := []string{
+		"No",
+		"Tanggal",
+		"Hari",
+		"Nama Pegawai",
+		"Jadwal Masuk",
+		"Jadwal Pulang",
+		"Jam Masuk",
+		"Keterangan Masuk",
+		"Jam Pulang",
+		"Keterangan Pulang",
+	}
+
+	widths := []float64{
+		8, 20, 16, 40, 20,
+		20, 20, 52, 20, 65,
+	}
+
+	// Menggambar header tabel.
+	drawTableHeader := func() {
+		pdf.SetFont("Arial", "B", 6.5)
+		pdf.SetFillColor(68, 114, 196)
+		pdf.SetTextColor(255, 255, 255)
+		pdf.SetDrawColor(0, 0, 0)
+
+		for i, header := range headers {
+			pdf.CellFormat(
+				widths[i],
+				8,
+				header,
+				"1",
+				0,
+				"C",
+				true,
+				0,
+				"",
+			)
+		}
+
+		pdf.Ln(-1)
+
+		pdf.SetTextColor(0, 0, 0)
+		pdf.SetFont("Arial", "", 6.5)
+	}
+
+	drawTableHeader()
+
+	lineHeight := 3.2
+
+	// Menggambar data absensi.
+	for i, attendance := range attendances {
+		attendanceDate := time.Time{}
+		dayName := "-"
+		dateValue := "-"
+
+		if attendance.AttendanceDate != nil {
+			attendanceDate = attendance.AttendanceDate.In(loc)
+			dateValue = attendanceDate.Format("02-01-2006")
+			dayName = attendanceDayName(attendanceDate)
+		}
+
+		checkIn := "-"
+		checkOut := "-"
+
+		if attendance.CheckInTime != nil {
+			checkIn = attendance.CheckInTime.In(loc).Format("15:04:05")
+		} else if attendance.AttendanceDate != nil &&
+			attendanceDate.Weekday() == time.Sunday {
+			checkIn = "Libur"
+		}
+
+		if attendance.CheckOutTime != nil {
+			checkOut = attendance.CheckOutTime.In(loc).Format("15:04:05")
+		} else if attendance.AttendanceDate != nil &&
+			attendanceDate.Weekday() == time.Sunday {
+			checkOut = "Libur"
+		}
+
+		scheduledStart := "-"
+		if attendance.ScheduledStartTime != nil {
+			scheduledStart = *attendance.ScheduledStartTime
+		}
+
+		scheduledEnd := "-"
+		if attendance.ScheduledEndTime != nil {
+			scheduledEnd = *attendance.ScheduledEndTime
+		}
+
+		keteranganIn := "-"
+		if attendance.KeteranganIn != nil &&
+			strings.TrimSpace(*attendance.KeteranganIn) != "" {
+			keteranganIn = *attendance.KeteranganIn
+		}
+
+		keteranganOut := "-"
+		if attendance.KeteranganOut != nil &&
+			strings.TrimSpace(*attendance.KeteranganOut) != "" {
+			keteranganOut = *attendance.KeteranganOut
+		}
+
+		values := []string{
+			strconv.Itoa(i + 1),
+			dateValue,
+			dayName,
+			attendance.UserName,
+			scheduledStart,
+			scheduledEnd,
+			checkIn,
+			keteranganIn,
+			checkOut,
+			keteranganOut,
+		}
+
+		// Hitung tinggi baris berdasarkan teks terpanjang.
+		maxLines := 1
+		cellLines := make([][]string, len(values))
+
+		for col, value := range values {
+			cellLines[col] = pdf.SplitText(value, widths[col]-2)
+
+			if len(cellLines[col]) > maxLines {
+				maxLines = len(cellLines[col])
+			}
+		}
+
+		rowHeight := float64(maxLines)*lineHeight + 2
+
+		// Periksa apakah baris masih muat di halaman.
+		_, currentY := pdf.GetXY()
+
+		if currentY+rowHeight > pageHeight-8 {
+			pdf.AddPage()
+			drawTableHeader()
+		}
+
+		startX, startY := pdf.GetXY()
+
+		// Gambar setiap sel.
+		for col, lines := range cellLines {
+			x := startX
+			for j := 0; j < col; j++ {
+				x += widths[j]
+			}
+
+			pdf.Rect(x, startY, widths[col], rowHeight, "D")
+
+			align := "L"
+			if col == 0 || col == 1 || col == 2 {
+				align = "C"
+			}
+
+			pdf.SetXY(x+1, startY+1)
+			pdf.MultiCell(
+				widths[col]-2,
+				lineHeight,
+				strings.Join(lines, "\n"),
+				"",
+				align,
+				false,
+			)
+		}
+
+		pdf.SetXY(startX, startY+rowHeight)
+	}
+
+	// Generate PDF ke memory.
+	var buffer bytes.Buffer
+
+	if err := pdf.Output(&buffer); err != nil {
+		c.Error(err)
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to generate PDF file",
+		)
+		return
+	}
+
+	filename := "laporan_absensi_" +
+		dateStart.Format("20060102") + "_" +
+		dateEnd.Format("20060102") + ".pdf"
+
+	c.Header(
+		"Content-Disposition",
+		`attachment; filename="`+filename+`"`,
+	)
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Cache-Control", "no-store")
+
+	c.Data(
+		http.StatusOK,
+		"application/pdf",
+		buffer.Bytes(),
+	)
+
+	_ = pageWidth
 }

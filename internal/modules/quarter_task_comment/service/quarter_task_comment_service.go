@@ -19,6 +19,8 @@ import (
 	inboxDTO "be-presensi/internal/modules/inbox/dto"
 	inboxService "be-presensi/internal/modules/inbox/service"
 
+	quarterTaskDetailEntity "be-presensi/internal/modules/quarter_task_detail/entity"
+
 	"gorm.io/gorm"
 )
 
@@ -31,12 +33,17 @@ var (
 	ErrQuarterTaskCommentOwnerNotFound = errors.New("quarter task detail owner not found")
 )
 
+// const (
+// 	QuarterTaskCommentStatusApproved int16 = 1
+// 	QuarterTaskCommentStatusRevision int16 = 2
+
+// 	QuarterTaskDetailStatusApproved = "approved"
+// 	QuarterTaskDetailStatusRevision = "revision"
+// )
+
 const (
 	QuarterTaskCommentStatusApproved int16 = 1
 	QuarterTaskCommentStatusRevision int16 = 2
-
-	QuarterTaskDetailStatusApproved = "approved"
-	QuarterTaskDetailStatusRevision = "revision"
 )
 
 type QuarterTaskCommentService interface {
@@ -122,9 +129,15 @@ func (s *quarterTaskCommentService) Create(
 
 	now := time.Now()
 
-	detailStatus := QuarterTaskDetailStatusApproved
+	// detailStatus := QuarterTaskDetailStatusApproved
+	// if req.Status == QuarterTaskCommentStatusRevision {
+	// 	detailStatus = QuarterTaskDetailStatusRevision
+	// }
+
+	detailStatus := quarterTaskDetailEntity.QuarterTaskDetailStatusApproved
+
 	if req.Status == QuarterTaskCommentStatusRevision {
-		detailStatus = QuarterTaskDetailStatusRevision
+		detailStatus = quarterTaskDetailEntity.QuarterTaskDetailStatusRevision
 	}
 
 	var comment *entity.QuarterTaskComment
@@ -146,9 +159,15 @@ func (s *quarterTaskCommentService) Create(
 			return err
 		}
 
+		// if detail == nil ||
+		// 	detail.Status == nil ||
+		// 	*detail.Status != "submitted" {
+		// 	return ErrQuarterTaskNotSubmitted
+		// }
+
 		if detail == nil ||
 			detail.Status == nil ||
-			*detail.Status != "submitted" {
+			*detail.Status != quarterTaskDetailEntity.QuarterTaskDetailStatusSubmitted {
 			return ErrQuarterTaskNotSubmitted
 		}
 

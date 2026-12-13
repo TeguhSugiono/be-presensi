@@ -22,6 +22,11 @@ type InboxRepository interface {
 		userID int64,
 	) ([]*entity.Inbox, error)
 
+	CountUnreadByUserID(
+		ctx context.Context,
+		userID int64,
+	) (int64, error)
+
 	MarkAsRead(
 		ctx context.Context,
 		id int64,
@@ -77,6 +82,29 @@ func (r *inboxRepository) FindByUserID(
 	}
 
 	return inboxes, nil
+}
+
+func (r *inboxRepository) CountUnreadByUserID(
+	ctx context.Context,
+	userID int64,
+) (int64, error) {
+	var count int64
+
+	err := r.db.WithContext(ctx).
+		Model(&entity.Inbox{}).
+		Where(
+			"user_id = ? AND is_read = ? AND is_deleted = ?",
+			userID,
+			false,
+			false,
+		).
+		Count(&count).Error
+
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
 }
 
 func (r *inboxRepository) MarkAsRead(

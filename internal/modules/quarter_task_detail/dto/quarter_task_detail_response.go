@@ -15,7 +15,7 @@ type QuarterTaskDetailResponse struct {
 	Year            *int    `json:"year"`
 	Quarter         *string `json:"quarter"`
 	AchievementText *string `json:"achievement_text"`
-	Status          *string `json:"status"`
+	Status          *int16  `json:"status"`
 	SubmittedAt     *string `json:"submitted_at"`
 	CreatedBy       *int64  `json:"created_by"`
 	CreatedAt       *string `json:"created_at"`

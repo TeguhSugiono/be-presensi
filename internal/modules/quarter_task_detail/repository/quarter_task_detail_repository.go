@@ -60,13 +60,28 @@ type QuarterTaskDetailRepository interface {
 		offset int,
 	) ([]*entity.QuarterTaskDetail, int64, error)
 
+	// UpdateReviewStatus(
+	// 	ctx context.Context,
+	// 	id int64,
+	// 	status string,
+	// 	updatedBy int64,
+	// 	updatedAt time.Time,
+	// ) error
+
 	UpdateReviewStatus(
 		ctx context.Context,
 		id int64,
-		status string,
+		status int16,
 		updatedBy int64,
 		updatedAt time.Time,
 	) error
+
+	FindAllSubmissionsForExport(
+		ctx context.Context,
+		search string,
+		year *int,
+		quarterTaskID *int64,
+	) ([]*entity.QuarterTaskDetail, error)
 }
 
 type quarterTaskDetailRepository struct {
@@ -125,29 +140,6 @@ func (r *quarterTaskDetailRepository) FindByTaskAndUser(
 	return &detail, nil
 }
 
-// func (r *quarterTaskDetailRepository) FindByTaskAndUser(
-// 	ctx context.Context,
-// 	quarterTaskID int64,
-// 	userID int64,
-// ) (*entity.QuarterTaskDetail, error) {
-// 	var detail entity.QuarterTaskDetail
-
-// 	err := r.db.WithContext(ctx).
-// 		Where(
-// 			"quarter_task_id = ? AND user_id = ? AND is_deleted = ?",
-// 			quarterTaskID,
-// 			userID,
-// 			false,
-// 		).
-// 		First(&detail).Error
-
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	return &detail, nil
-// }
-
 func (r *quarterTaskDetailRepository) FindByTaskAndUserForUpdate(
 	ctx context.Context,
 	quarterTaskID int64,
@@ -179,6 +171,39 @@ func (r *quarterTaskDetailRepository) Create(
 	return r.db.WithContext(ctx).Create(detail).Error
 }
 
+// func (r *quarterTaskDetailRepository) Update(
+// 	ctx context.Context,
+// 	detail *entity.QuarterTaskDetail,
+// ) error {
+// 	result := r.db.WithContext(ctx).
+// 		Model(&entity.QuarterTaskDetail{}).
+// 		Where(
+// 			"id = ? AND user_id = ? AND status IN ? AND is_deleted = ?",
+// 			detail.ID,
+// 			detail.UserID,
+// 			//[]string{"draft", "revision"},
+// 			[]int16{1, 4},
+// 			false,
+// 		).
+// 		Updates(map[string]interface{}{
+// 			"achievement_text": detail.AchievementText,
+// 			"status":           detail.Status,
+// 			"submitted_at":     detail.SubmittedAt,
+// 			"updated_by":       detail.UpdatedBy,
+// 			"updated_at":       detail.UpdatedAt,
+// 		})
+
+// 	if result.Error != nil {
+// 		return result.Error
+// 	}
+
+// 	if result.RowsAffected == 0 {
+// 		return gorm.ErrRecordNotFound
+// 	}
+
+// 	return nil
+// }
+
 func (r *quarterTaskDetailRepository) Update(
 	ctx context.Context,
 	detail *entity.QuarterTaskDetail,
@@ -189,7 +214,10 @@ func (r *quarterTaskDetailRepository) Update(
 			"id = ? AND user_id = ? AND status IN ? AND is_deleted = ?",
 			detail.ID,
 			detail.UserID,
-			[]string{"draft", "revision"},
+			[]int16{
+				entity.QuarterTaskDetailStatusDraft,
+				entity.QuarterTaskDetailStatusRevision,
+			},
 			false,
 		).
 		Updates(map[string]interface{}{
@@ -358,7 +386,7 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsPaginated(
 func (r *quarterTaskDetailRepository) UpdateReviewStatus(
 	ctx context.Context,
 	id int64,
-	status string,
+	status int16,
 	updatedBy int64,
 	updatedAt time.Time,
 ) error {
@@ -367,7 +395,8 @@ func (r *quarterTaskDetailRepository) UpdateReviewStatus(
 		Where(
 			"id = ? AND status = ? AND is_deleted = ?",
 			id,
-			"submitted",
+			//2,
+			entity.QuarterTaskDetailStatusSubmitted,
 			false,
 		).
 		Updates(map[string]interface{}{
@@ -386,3 +415,99 @@ func (r *quarterTaskDetailRepository) UpdateReviewStatus(
 
 	return nil
 }
+
+func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
+	ctx context.Context,
+	search string,
+	year *int,
+	quarterTaskID *int64,
+) ([]*entity.QuarterTaskDetail, error) {
+	var details []*entity.QuarterTaskDetail
+
+	query := r.db.WithContext(ctx).
+		Model(&entity.QuarterTaskDetail{}).
+		Joins(
+			"LEFT JOIN users ON users.id = quarter_task_details.user_id",
+		).
+		Joins(
+			"INNER JOIN quarter_tasks ON quarter_tasks.id = quarter_task_details.quarter_task_id",
+		).
+		Where(
+			"quarter_task_details.is_deleted = ? AND quarter_tasks.is_deleted = ?",
+			false,
+			false,
+		)
+
+	search = strings.TrimSpace(search)
+
+	if search != "" {
+		keyword := "%" + search + "%"
+		query = query.Where(
+			"(users.full_name ILIKE ? OR quarter_task_details.achievement_text ILIKE ?)",
+			keyword,
+			keyword,
+		)
+	}
+
+	if year != nil {
+		query = query.Where("quarter_tasks.year = ?", *year)
+	}
+
+	if quarterTaskID != nil {
+		query = query.Where(
+			"quarter_task_details.quarter_task_id = ?",
+			*quarterTaskID,
+		)
+	}
+
+	err := query.
+		Select(
+			"quarter_task_details.*, " +
+				"users.full_name AS user_name, " +
+				"quarter_tasks.title AS title, " +
+				"quarter_tasks.year AS year, " +
+				"quarter_tasks.quarter AS quarter",
+		).
+		Order("quarter_task_details.created_at DESC").
+		Order("quarter_task_details.id DESC").
+		Find(&details).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	return details, nil
+}
+
+// func (r *quarterTaskDetailRepository) UpdateReviewStatus(
+// 	ctx context.Context,
+// 	id int64,
+// 	//status string,
+// 	status int16,
+// 	updatedBy int64,
+// 	updatedAt time.Time,
+// ) error {
+// 	result := r.db.WithContext(ctx).
+// 		Model(&entity.QuarterTaskDetail{}).
+// 		Where(
+// 			"id = ? AND status = ? AND is_deleted = ?",
+// 			id,
+// 			"submitted",
+// 			false,
+// 		).
+// 		Updates(map[string]interface{}{
+// 			"status":     status,
+// 			"updated_by": updatedBy,
+// 			"updated_at": updatedAt,
+// 		})
+
+// 	if result.Error != nil {
+// 		return result.Error
+// 	}
+
+// 	if result.RowsAffected == 0 {
+// 		return gorm.ErrRecordNotFound
+// 	}
+
+// 	return nil
+// }

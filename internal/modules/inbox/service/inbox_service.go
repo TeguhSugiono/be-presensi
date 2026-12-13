@@ -100,6 +100,17 @@ func (s *InboxService) GetMyInboxes(
 	return s.inboxRepo.FindByUserID(ctx, userID)
 }
 
+func (s *InboxService) GetUnreadCount(
+	ctx context.Context,
+	userID int64,
+) (int64, error) {
+	if userID <= 0 {
+		return 0, ErrInboxUserRequired
+	}
+
+	return s.inboxRepo.CountUnreadByUserID(ctx, userID)
+}
+
 func (s *InboxService) MarkAsRead(
 	ctx context.Context,
 	id int64,

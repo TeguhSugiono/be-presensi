@@ -30,6 +30,16 @@ func RegisterQuarterTaskRoutes(
 		quarterTaskDetailHandler.FindAllSubmissionsPaginated,
 	)
 
+	submissionGroup.GET(
+		"/export/excel",
+		quarterTaskDetailHandler.ExportExcel,
+	)
+
+	submissionGroup.GET(
+		"/export/pdf",
+		quarterTaskDetailHandler.ExportPDF,
+	)
+
 	// Semua endpoint Quarter Task wajib login.
 	group := router.Group("/api/quarter-tasks")
 	group.Use(middleware.AuthMiddleware())

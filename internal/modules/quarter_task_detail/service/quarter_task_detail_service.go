@@ -23,10 +23,22 @@ var (
 	ErrQuarterTaskDetailLocked   = errors.New("quarter task detail is already submitted")
 )
 
+// const (
+// 	QuarterTaskDetailStatusDraft     = "draft"
+// 	QuarterTaskDetailStatusSubmitted = "submitted"
+// 	QuarterTaskDetailStatusRevision  = "revision"
+// )
+
 const (
-	QuarterTaskDetailStatusDraft     = "draft"
-	QuarterTaskDetailStatusSubmitted = "submitted"
-	QuarterTaskDetailStatusRevision  = "revision"
+	// Action
+	QuarterTaskDetailActionDraft  = "draft"
+	QuarterTaskDetailActionSubmit = "submit"
+
+	// Status
+	QuarterTaskDetailStatusDraft     int16 = 1
+	QuarterTaskDetailStatusSubmitted int16 = 2
+	QuarterTaskDetailStatusApproved  int16 = 3
+	QuarterTaskDetailStatusRevision  int16 = 4
 )
 
 type QuarterTaskDetailService struct {
@@ -64,8 +76,13 @@ func (s *QuarterTaskDetailService) Upsert(
 	action := strings.TrimSpace(req.Action)
 	achievementText := strings.TrimSpace(req.AchievementText)
 
-	if action != QuarterTaskDetailStatusDraft &&
-		action != "submit" {
+	// if action != QuarterTaskDetailStatusDraft &&
+	// 	action != "submit" {
+	// 	return nil, ErrInvalidQuarterTaskAction
+	// }
+
+	if action != QuarterTaskDetailActionDraft &&
+		action != QuarterTaskDetailActionSubmit {
 		return nil, ErrInvalidQuarterTaskAction
 	}
 
@@ -103,11 +120,20 @@ func (s *QuarterTaskDetailService) Upsert(
 			userID,
 		)
 
+		// now := time.Now()
+		// status := QuarterTaskDetailStatusDraft
+		// var submittedAt *time.Time
+
+		// if action == "submit" {
+		// 	status = QuarterTaskDetailStatusSubmitted
+		// 	submittedAt = &now
+		// }
+
 		now := time.Now()
 		status := QuarterTaskDetailStatusDraft
 		var submittedAt *time.Time
 
-		if action == "submit" {
+		if action == QuarterTaskDetailActionSubmit {
 			status = QuarterTaskDetailStatusSubmitted
 			submittedAt = &now
 		}
@@ -260,5 +286,18 @@ func (s *QuarterTaskDetailService) FindAllSubmissionsPaginated(
 		quarterTaskID,
 		perPage,
 		offset,
+	)
+}
+func (s *QuarterTaskDetailService) FindAllSubmissionsForExport(
+	ctx context.Context,
+	search string,
+	year *int,
+	quarterTaskID *int64,
+) ([]*entity.QuarterTaskDetail, error) {
+	return s.detailRepo.FindAllSubmissionsForExport(
+		ctx,
+		strings.TrimSpace(search),
+		year,
+		quarterTaskID,
 	)
 }

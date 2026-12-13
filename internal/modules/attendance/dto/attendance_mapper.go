@@ -29,12 +29,25 @@ func ToAttendanceResponse(
 
 	baseURL := strings.TrimRight(appBaseURL, "/")
 
-	checkInPhotoURL := ""
-	if attendance.CheckInPhoto != "" {
-		checkInPhotoURL = baseURL +
+	attendanceDate := attendance.AttendanceDate.In(loc)
+	dayName := indonesianDayName(attendanceDate)
+
+	var checkInTime *string
+	if attendance.CheckInTime != nil {
+		value := attendance.CheckInTime.In(loc).Format(dateTimeFormat)
+		checkInTime = &value
+	} else if attendanceDate.Weekday() == time.Sunday {
+		value := "Libur"
+		checkInTime = &value
+	}
+
+	var checkInPhotoURL *string
+	if attendance.CheckInPhoto != nil && *attendance.CheckInPhoto != "" {
+		value := baseURL +
 			"/api/attendances/" +
 			strconv.FormatInt(attendance.ID, 10) +
 			"/check-in-photo"
+		checkInPhotoURL = &value
 	}
 
 	var checkOutPhotoURL *string
@@ -43,28 +56,27 @@ func ToAttendanceResponse(
 			"/api/attendances/" +
 			strconv.FormatInt(attendance.ID, 10) +
 			"/check-out-photo"
-
 		checkOutPhotoURL = &value
 	}
 
 	response := &AttendanceResponse{
 		ID:             attendance.ID,
 		UserID:         attendance.UserID,
-		AttendanceDate: attendance.AttendanceDate.In(loc).Format(dateFormat),
-		CheckInTime:    attendance.CheckInTime.In(loc).Format(dateTimeFormat),
+		AttendanceDate: attendanceDate.Format(dateFormat),
+		DayName:        dayName,
+		CheckInTime:    checkInTime,
 		CheckInPhoto:   checkInPhotoURL,
 		CheckInLat:     attendance.CheckInLat,
 		CheckInLng:     attendance.CheckInLng,
 		IsOutOfAreaIn:  attendance.IsOutOfAreaIn,
 		KeteranganIn:   attendance.KeteranganIn,
-
-		IsLate:        attendance.IsLate,
-		CheckOutPhoto: checkOutPhotoURL,
-		CheckOutLat:   attendance.CheckOutLat,
-		CheckOutLng:   attendance.CheckOutLng,
-		KeteranganOut: attendance.KeteranganOut,
-		IsOutOfArea:   attendance.IsOutOfArea,
-		CreatedAt:     attendance.CreatedAt.In(loc).Format(dateTimeFormat),
+		IsLate:         attendance.IsLate,
+		CheckOutPhoto:  checkOutPhotoURL,
+		CheckOutLat:    attendance.CheckOutLat,
+		CheckOutLng:    attendance.CheckOutLng,
+		KeteranganOut:  attendance.KeteranganOut,
+		IsOutOfArea:    attendance.IsOutOfArea,
+		CreatedAt:      attendance.CreatedAt.In(loc).Format(dateTimeFormat),
 	}
 
 	if attendance.ScheduledStartTime != nil {
@@ -79,6 +91,9 @@ func ToAttendanceResponse(
 
 	if attendance.CheckOutTime != nil {
 		value := attendance.CheckOutTime.In(loc).Format(dateTimeFormat)
+		response.CheckOutTime = &value
+	} else if attendanceDate.Weekday() == time.Sunday {
+		value := "Libur"
 		response.CheckOutTime = &value
 	}
 
@@ -102,4 +117,18 @@ func formatScheduleTime(value string) string {
 	}
 
 	return value
+}
+
+func indonesianDayName(value time.Time) string {
+	dayNames := [...]string{
+		"Minggu",
+		"Senin",
+		"Selasa",
+		"Rabu",
+		"Kamis",
+		"Jumat",
+		"Sabtu",
+	}
+
+	return dayNames[value.Weekday()]
 }

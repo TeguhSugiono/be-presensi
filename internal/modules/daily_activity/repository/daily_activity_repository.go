@@ -71,6 +71,11 @@ type DailyActivityRepository interface {
 		ctx context.Context,
 		activity *entity.DailyActivity,
 	) error
+
+	FindAllForExport(
+		ctx context.Context,
+		status *int16,
+	) ([]*entity.DailyActivity, error)
 }
 
 type dailyActivityRepository struct {
@@ -362,4 +367,54 @@ func (r *dailyActivityRepository) UpdateReviewStatus(
 	}
 
 	return nil
+}
+
+func (r *dailyActivityRepository) FindAllForExport(
+	ctx context.Context,
+	status *int16,
+) ([]*entity.DailyActivity, error) {
+	var activities []*entity.DailyActivity
+
+	type activityWithUser struct {
+		entity.DailyActivity
+		UserName string `gorm:"column:user_name"`
+	}
+
+	var rows []activityWithUser
+
+	query := r.db.WithContext(ctx).
+		Model(&entity.DailyActivity{}).
+		Joins(
+			"LEFT JOIN users ON users.id = daily_activities.user_id",
+		).
+		Where("daily_activities.is_deleted = ?", false)
+
+	if status != nil {
+		query = query.Where(
+			"daily_activities.status = ?",
+			*status,
+		)
+	}
+
+	err := query.
+		Select(
+			"daily_activities.*, users.full_name AS user_name",
+		).
+		Order(
+			"daily_activities.activity_date DESC, daily_activities.id DESC",
+		).
+		Scan(&rows).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range rows {
+		activity := rows[i].DailyActivity
+		activity.UserName = rows[i].UserName
+
+		activities = append(activities, &activity)
+	}
+
+	return activities, nil
 }

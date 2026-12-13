@@ -27,10 +27,26 @@ func RegisterAttendanceRoutes(
 	attendance.Use(middleware.AuthMiddleware())
 
 	{
+
+		// Khusus Admin
+		attendance.PUT(
+			"/admin-update",
+			middleware.AdminMiddleware(userRepo, roleRepo),
+			attendanceHandler.AdminUpdateAttendance,
+		)
+
 		attendance.POST("/check-in", attendanceHandler.CheckIn)
 		attendance.POST("/check-out", attendanceHandler.CheckOut)
 
 		attendance.GET("/paginated", attendanceHandler.FindAllPaginated)
+
+		attendance.GET(
+			"/export/excel",
+			attendanceHandler.ExportExcel,
+		)
+
+		attendance.GET("/export/pdf", attendanceHandler.ExportPDF)
+
 		attendance.GET("/summary", attendanceHandler.GetSummary)
 		attendance.GET("/summary/range", attendanceHandler.GetSummaryRange)
 

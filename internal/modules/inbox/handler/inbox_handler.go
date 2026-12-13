@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"be-presensi/internal/modules/auth/middleware"
 	"be-presensi/internal/modules/inbox/dto"
@@ -67,6 +66,41 @@ func (h *InboxHandler) GetMyInboxes(c *gin.Context) {
 		http.StatusOK,
 		"inboxes retrieved successfully",
 		responses,
+	)
+}
+
+func (h *InboxHandler) GetUnreadCount(c *gin.Context) {
+	userID, ok := middleware.GetUserID(c)
+	if !ok || userID <= 0 {
+		response.Error(
+			c,
+			http.StatusUnauthorized,
+			"invalid authenticated user",
+		)
+		return
+	}
+
+	count, err := h.service.GetUnreadCount(
+		c.Request.Context(),
+		userID,
+	)
+	if err != nil {
+		c.Error(err)
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to retrieve unread inbox count",
+		)
+		return
+	}
+
+	response.Success(
+		c,
+		http.StatusOK,
+		"unread inbox count retrieved successfully",
+		gin.H{
+			"unread_count": count,
+		},
 	)
 }
 
@@ -184,6 +218,3 @@ func (h *InboxHandler) handleError(
 		)
 	}
 }
-
-// Keep time imported for consistency if response formatting is extended.
-var _ = time.Time{}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -17,6 +18,8 @@ import (
 	schoolLocationRepository "be-presensi/internal/modules/school_location/repository"
 	userRepository "be-presensi/internal/modules/user/repository"
 	workScheduleRepository "be-presensi/internal/modules/work_schedule/repository"
+
+	attendanceLogRepository "be-presensi/internal/modules/attendance/repository"
 
 	"gorm.io/gorm"
 )
@@ -35,6 +38,9 @@ var (
 	ErrInvalidCoordinates          = errors.New("invalid GPS coordinates")
 	ErrDailyActivityNotSubmitted   = errors.New("daily activity must be submitted before check-out")
 	ErrAttendancePhotoNotFound     = errors.New("attendance photo not found")
+	ErrInvalidAttendanceStatus     = errors.New("attendance status must be 1 or 2")
+	ErrAttendanceAdminOnly         = errors.New("only admin can update attendance status")
+	ErrAttendanceStatusRequired    = errors.New("at least one attendance status must be provided")
 )
 
 type AttendanceService struct {
@@ -46,6 +52,7 @@ type AttendanceService struct {
 	workScheduleRepo    workScheduleRepository.WorkScheduleRepository
 	schoolLocationRepo  schoolLocationRepository.SchoolLocationRepository
 	notificationService notificationService.NotificationService
+	attendanceLogRepo   attendanceLogRepository.AttendanceLogRepository
 }
 
 func NewAttendanceService(
@@ -57,6 +64,7 @@ func NewAttendanceService(
 	workScheduleRepo workScheduleRepository.WorkScheduleRepository,
 	schoolLocationRepo schoolLocationRepository.SchoolLocationRepository,
 	notificationService notificationService.NotificationService,
+	attendanceLogRepo attendanceLogRepository.AttendanceLogRepository,
 ) *AttendanceService {
 	return &AttendanceService{
 		db:                  db,
@@ -67,6 +75,7 @@ func NewAttendanceService(
 		workScheduleRepo:    workScheduleRepo,
 		schoolLocationRepo:  schoolLocationRepo,
 		notificationService: notificationService,
+		attendanceLogRepo:   attendanceLogRepo,
 	}
 }
 
@@ -130,6 +139,88 @@ func (s *AttendanceService) FindAllPaginated(
 	)
 }
 
+func (s *AttendanceService) FindAllForExport(
+	ctx context.Context,
+	userID int64,
+	selectedUserID int64,
+	dateStart time.Time,
+	dateEnd time.Time,
+) ([]*attendanceRepository.AttendanceListItem, error) {
+	if userID <= 0 {
+		return nil, ErrAttendanceUserNotFound
+	}
+
+	if dateStart.IsZero() || dateEnd.IsZero() || dateStart.After(dateEnd) {
+		return nil, errors.New("invalid attendance export date range")
+	}
+
+	// Validasi user yang sedang login.
+	user, err := s.userRepo.FindByID(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if user == nil || !user.IsActive || user.IsDeleted {
+		return nil, ErrAttendanceUserNotFound
+	}
+
+	role, err := s.roleRepo.FindByID(ctx, user.RoleID)
+	if err != nil {
+		return nil, err
+	}
+
+	if role == nil || role.IsDeleted {
+		return nil, ErrAttendanceUserNotFound
+	}
+
+	isAdmin := strings.EqualFold(
+		strings.TrimSpace(role.Name),
+		"Admin",
+	)
+
+	// Jika Admin memilih user tertentu, validasi user tersebut.
+	if isAdmin && selectedUserID > 0 {
+		selectedUser, err := s.userRepo.FindByID(selectedUserID)
+		if err != nil {
+			return nil, err
+		}
+
+		if selectedUser == nil ||
+			!selectedUser.IsActive ||
+			selectedUser.IsDeleted {
+			return nil, ErrAttendanceUserNotFound
+		}
+
+		selectedRole, err := s.roleRepo.FindByID(
+			ctx,
+			selectedUser.RoleID,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		if selectedRole == nil ||
+			selectedRole.IsDeleted ||
+			(!strings.EqualFold(strings.TrimSpace(selectedRole.Name), "Guru") &&
+				!strings.EqualFold(strings.TrimSpace(selectedRole.Name), "Karyawan")) {
+			return nil, ErrAttendanceUserNotFound
+		}
+	}
+
+	// Repository akan menentukan target user:
+	// Admin tanpa pilihan = semua Guru dan Karyawan.
+	// Admin dengan pilihan = user terpilih.
+	// Non-admin = user dari JWT.
+	return s.attendanceRepo.FindAllForExport(
+		ctx,
+		userID,
+		isAdmin,
+		selectedUserID,
+		dateStart,
+		dateEnd,
+	)
+}
+
 func (s *AttendanceService) GetAttendancePhoto(
 	ctx context.Context,
 	attendanceID int64,
@@ -161,7 +252,9 @@ func (s *AttendanceService) GetAttendancePhoto(
 
 	switch photoType {
 	case "check-in":
-		photoPath = attendance.CheckInPhoto
+		if attendance.CheckInPhoto != nil {
+			photoPath = *attendance.CheckInPhoto
+		}
 
 	case "check-out":
 		if attendance.CheckOutPhoto != nil {
@@ -304,10 +397,10 @@ func (s *AttendanceService) CheckIn(
 		AttendanceDate:     attendanceDate,
 		ScheduledStartTime: scheduleStart,
 		ScheduledEndTime:   scheduleEnd,
-		CheckInTime:        clientTime,
-		CheckInPhoto:       req.CheckInPhoto,
-		CheckInLat:         req.CheckInLat,
-		CheckInLng:         req.CheckInLng,
+		CheckInTime:        &clientTime,
+		CheckInPhoto:       &req.CheckInPhoto,
+		CheckInLat:         &req.CheckInLat,
+		CheckInLng:         &req.CheckInLng,
 		IsLate:             isLate,
 
 		// Status check-out tetap false karena belum check-out.
@@ -855,4 +948,271 @@ func (s *AttendanceService) GetSummaryRange(
 		ClockOut:    summary.ClockOut,
 		NotAttended: summary.NotAttended,
 	}, nil
+}
+
+// AdminUpdateAttendance changes check-in and/or check-out status and records
+// each actual status change in attendance_logs within the same transaction.
+// AdminUpdateAttendance changes check-in and/or check-out status and records
+// each actual status change in attendance_logs within the same transaction.
+func (s *AttendanceService) AdminUpdateAttendance(
+	ctx context.Context,
+	adminID int64,
+	req dto.AdminUpdateAttendanceRequest,
+) (*attendanceEntity.Attendance, error) {
+	if adminID <= 0 {
+		return nil, ErrAttendanceUserNotFound
+	}
+	if req.UserID <= 0 {
+		return nil, ErrAttendanceUserNotFound
+	}
+	if req.StatusIn == nil && req.StatusOut == nil {
+		return nil, ErrAttendanceStatusRequired
+	}
+	if req.StatusIn != nil && *req.StatusIn != 1 && *req.StatusIn != 2 {
+		return nil, ErrInvalidAttendanceStatus
+	}
+	if req.StatusOut != nil && *req.StatusOut != 1 && *req.StatusOut != 2 {
+		return nil, ErrInvalidAttendanceStatus
+	}
+
+	description := strings.TrimSpace(req.Description)
+	if description == "" {
+		return nil, errors.New("attendance change description is required")
+	}
+
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		return nil, err
+	}
+	attendanceDate, err := time.ParseInLocation("2006-01-02", req.AttendanceDate, loc)
+	if err != nil {
+		return nil, errors.New("attendance_date must use YYYY-MM-DD format")
+	}
+
+	// Only Admin may change another user's attendance status.
+	admin, err := s.userRepo.FindByID(adminID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrAttendanceUserNotFound
+		}
+		return nil, err
+	}
+	if admin == nil || !admin.IsActive || admin.IsDeleted {
+		return nil, ErrAttendanceUserNotFound
+	}
+
+	adminRole, err := s.roleRepo.FindByID(ctx, admin.RoleID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrAttendanceRoleNotFound
+		}
+		return nil, err
+	}
+	if adminRole == nil || adminRole.IsDeleted {
+		return nil, ErrAttendanceRoleNotFound
+	}
+	if !strings.EqualFold(strings.TrimSpace(adminRole.Name), "Admin") {
+		return nil, ErrAttendanceAdminOnly
+	}
+
+	targetUser, err := s.userRepo.FindByID(req.UserID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrAttendanceUserNotFound
+		}
+		return nil, err
+	}
+	if targetUser == nil || !targetUser.IsActive || targetUser.IsDeleted {
+		return nil, ErrAttendanceUserNotFound
+	}
+
+	var result *attendanceEntity.Attendance
+
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txAttendanceRepo := s.attendanceRepo.WithTx(tx)
+		txAttendanceLogRepo := s.attendanceLogRepo.WithTx(tx)
+
+		attendance, findErr := txAttendanceRepo.FindByUserAndDateForUpdate(
+			ctx,
+			req.UserID,
+			attendanceDate,
+		)
+
+		isNew := false
+		if findErr != nil {
+			if !errors.Is(findErr, gorm.ErrRecordNotFound) {
+				return findErr
+			}
+
+			isNew = true
+			createdBy := adminID
+			now := time.Now()
+			attendance = &attendanceEntity.Attendance{
+				UserID:         req.UserID,
+				AttendanceDate: attendanceDate,
+				CreatedBy:      &createdBy,
+				CreatedAt:      now,
+				IsDeleted:      false,
+			}
+		}
+
+		// Keep logs in memory until the attendance row has an ID.
+		pendingLogs := make([]*attendanceEntity.AttendanceLog, 0, 2)
+
+		if req.StatusIn != nil {
+			oldSnapshot := map[string]interface{}{
+				"status_in":         attendance.StatusIn,
+				"check_in_time":     attendance.CheckInTime,
+				"check_in_photo":    attendance.CheckInPhoto,
+				"check_in_lat":      attendance.CheckInLat,
+				"check_in_lng":      attendance.CheckInLng,
+				"keterangan_in":     attendance.KeteranganIn,
+				"is_out_of_area_in": attendance.IsOutOfAreaIn,
+				"is_late":           attendance.IsLate,
+			}
+
+			oldStatus := attendance.StatusIn
+			statusChanged := oldStatus == nil || *oldStatus != *req.StatusIn
+			if statusChanged {
+				status := *req.StatusIn
+				attendance.StatusIn = &status
+
+				if status == 2 {
+					attendance.CheckInTime = nil
+					attendance.CheckInPhoto = nil
+					attendance.CheckInLat = nil
+					attendance.CheckInLng = nil
+					attendance.KeteranganIn = nil
+					attendance.IsOutOfAreaIn = false
+					attendance.IsLate = false
+				}
+
+				newSnapshot := map[string]interface{}{
+					"status_in":         attendance.StatusIn,
+					"check_in_time":     attendance.CheckInTime,
+					"check_in_photo":    attendance.CheckInPhoto,
+					"check_in_lat":      attendance.CheckInLat,
+					"check_in_lng":      attendance.CheckInLng,
+					"keterangan_in":     attendance.KeteranganIn,
+					"is_out_of_area_in": attendance.IsOutOfAreaIn,
+					"is_late":           attendance.IsLate,
+				}
+
+				oldJSON, marshalErr := json.Marshal(oldSnapshot)
+				if marshalErr != nil {
+					return marshalErr
+				}
+				newJSON, marshalErr := json.Marshal(newSnapshot)
+				if marshalErr != nil {
+					return marshalErr
+				}
+
+				now := time.Now()
+				pendingLogs = append(pendingLogs, &attendanceEntity.AttendanceLog{
+					UserID:         req.UserID,
+					AttendanceDate: attendanceDate,
+					AttendanceType: "check-in",
+					OldData:        oldJSON,
+					NewData:        newJSON,
+					Description:    &description,
+					ChangedBy:      adminID,
+					ChangedAt:      now,
+				})
+			}
+		}
+
+		if req.StatusOut != nil {
+			oldSnapshot := map[string]interface{}{
+				"status_out":      attendance.StatusOut,
+				"check_out_time":  attendance.CheckOutTime,
+				"check_out_photo": attendance.CheckOutPhoto,
+				"check_out_lat":   attendance.CheckOutLat,
+				"check_out_lng":   attendance.CheckOutLng,
+				"keterangan_out":  attendance.KeteranganOut,
+				"is_out_of_area":  attendance.IsOutOfArea,
+			}
+
+			oldStatus := attendance.StatusOut
+			statusChanged := oldStatus == nil || *oldStatus != *req.StatusOut
+			if statusChanged {
+				status := *req.StatusOut
+				attendance.StatusOut = &status
+
+				if status == 2 {
+					attendance.CheckOutTime = nil
+					attendance.CheckOutPhoto = nil
+					attendance.CheckOutLat = nil
+					attendance.CheckOutLng = nil
+					attendance.KeteranganOut = nil
+					attendance.IsOutOfArea = false
+				}
+
+				newSnapshot := map[string]interface{}{
+					"status_out":      attendance.StatusOut,
+					"check_out_time":  attendance.CheckOutTime,
+					"check_out_photo": attendance.CheckOutPhoto,
+					"check_out_lat":   attendance.CheckOutLat,
+					"check_out_lng":   attendance.CheckOutLng,
+					"keterangan_out":  attendance.KeteranganOut,
+					"is_out_of_area":  attendance.IsOutOfArea,
+				}
+
+				oldJSON, marshalErr := json.Marshal(oldSnapshot)
+				if marshalErr != nil {
+					return marshalErr
+				}
+				newJSON, marshalErr := json.Marshal(newSnapshot)
+				if marshalErr != nil {
+					return marshalErr
+				}
+
+				now := time.Now()
+				pendingLogs = append(pendingLogs, &attendanceEntity.AttendanceLog{
+					UserID:         req.UserID,
+					AttendanceDate: attendanceDate,
+					AttendanceType: "check-out",
+					OldData:        oldJSON,
+					NewData:        newJSON,
+					Description:    &description,
+					ChangedBy:      adminID,
+					ChangedAt:      now,
+				})
+			}
+		}
+
+		// Persist attendance first so both new and existing records have an ID.
+		if isNew {
+			if len(pendingLogs) == 0 {
+				return errors.New("no attendance status change detected")
+			}
+			if err := txAttendanceRepo.Create(ctx, attendance); err != nil {
+				return err
+			}
+		} else if len(pendingLogs) > 0 {
+			updatedBy := adminID
+			updatedAt := time.Now()
+			attendance.UpdatedBy = &updatedBy
+			attendance.UpdatedAt = &updatedAt
+
+			if err := txAttendanceRepo.Update(ctx, attendance); err != nil {
+				return err
+			}
+		}
+
+		attendanceID := attendance.ID
+		for _, log := range pendingLogs {
+			log.AttendanceID = &attendanceID
+			if err := txAttendanceLogRepo.Create(ctx, log); err != nil {
+				return err
+			}
+		}
+
+		result = attendance
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }

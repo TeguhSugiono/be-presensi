@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +15,8 @@ import (
 	"be-presensi/internal/response"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jung-kurt/gofpdf"
+	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
 )
 
@@ -347,4 +351,385 @@ func (h *DailyActivityHandler) FindAllPaginated(c *gin.Context) {
 			"per_page": perPage,
 		},
 	})
+}
+func parseExportStatus(c *gin.Context) (*int16, bool) {
+	value := strings.TrimSpace(c.Query("status"))
+
+	// Status kosong berarti semua status.
+	if value == "" {
+		return nil, true
+	}
+
+	parsed, err := strconv.ParseInt(value, 10, 16)
+	if err != nil || parsed < 1 || parsed > 4 {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			"status must be between 1 and 4",
+		)
+		return nil, false
+	}
+
+	status := int16(parsed)
+	return &status, true
+}
+
+// ExportExcel godoc
+// GET /api/daily-activities/export/excel
+func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
+	status, ok := parseExportStatus(c)
+	if !ok {
+		return
+	}
+
+	activities, err := h.service.FindAllForExport(
+		c.Request.Context(),
+		status,
+	)
+	if err != nil {
+		c.Error(err)
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to retrieve daily activity export data",
+		)
+		return
+	}
+
+	file := excelize.NewFile()
+	defer func() {
+		_ = file.Close()
+	}()
+
+	sheetName := "Laporan Aktivitas Harian"
+
+	defaultSheet := file.GetSheetName(0)
+	if err := file.SetSheetName(defaultSheet, sheetName); err != nil {
+		response.Error(c, http.StatusInternalServerError, "failed to create Excel sheet")
+		return
+	}
+
+	headers := []interface{}{
+		"No",
+		"Tanggal",
+		"Nama Pegawai",
+		"Deskripsi Aktivitas",
+		"Status",
+	}
+
+	for col, header := range headers {
+		cell, _ := excelize.CoordinatesToCellName(col+1, 1)
+		if err := file.SetCellValue(sheetName, cell, header); err != nil {
+			response.Error(c, http.StatusInternalServerError, "failed to write Excel header")
+			return
+		}
+	}
+
+	headerStyle, err := file.NewStyle(&excelize.Style{
+		Font: &excelize.Font{
+			Bold:  true,
+			Color: "FFFFFF",
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Color:   []string{"4472C4"},
+			Pattern: 1,
+		},
+		Alignment: &excelize.Alignment{
+			Horizontal: "center",
+			Vertical:   "center",
+		},
+	})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "failed to create Excel header style")
+		return
+	}
+
+	if err := file.SetCellStyle(
+		sheetName,
+		"A1",
+		"E1",
+		headerStyle,
+	); err != nil {
+		response.Error(c, http.StatusInternalServerError, "failed to apply Excel header style")
+		return
+	}
+
+	bodyStyle, err := file.NewStyle(&excelize.Style{
+		Alignment: &excelize.Alignment{
+			Vertical: "top",
+			WrapText: true,
+		},
+		Border: []excelize.Border{
+			{Type: "bottom", Color: "D9E1F2", Style: 1},
+		},
+	})
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "failed to create Excel body style")
+		return
+	}
+
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	statusNames := map[int16]string{
+		1: "Draft",
+		2: "Submitted",
+		3: "Approved",
+		4: "Revision",
+	}
+
+	for i, activity := range activities {
+		row := i + 2
+
+		values := []interface{}{
+			i + 1,
+			activity.ActivityDate.In(loc).Format("02-01-2006"),
+			activity.UserName,
+			activity.Description,
+			statusNames[activity.Status],
+		}
+
+		for col, value := range values {
+			cell, _ := excelize.CoordinatesToCellName(col+1, row)
+
+			if err := file.SetCellValue(sheetName, cell, value); err != nil {
+				response.Error(c, http.StatusInternalServerError, "failed to write Excel data")
+				return
+			}
+		}
+	}
+
+	if len(activities) > 0 {
+		if err := file.SetCellStyle(
+			sheetName,
+			"A2",
+			"E"+strconv.Itoa(len(activities)+1),
+			bodyStyle,
+		); err != nil {
+			response.Error(c, http.StatusInternalServerError, "failed to apply Excel body style")
+			return
+		}
+	}
+
+	columnWidths := map[string]float64{
+		"A": 8,
+		"B": 16,
+		"C": 28,
+		"D": 60,
+		"E": 18,
+	}
+
+	for column, width := range columnWidths {
+		if err := file.SetColWidth(sheetName, column, column, width); err != nil {
+			response.Error(c, http.StatusInternalServerError, "failed to set Excel column width")
+			return
+		}
+	}
+
+	_ = file.SetRowHeight(sheetName, 1, 25)
+	_ = file.SetPanes(sheetName, &excelize.Panes{
+		Freeze:      true,
+		YSplit:      1,
+		TopLeftCell: "A2",
+		ActivePane:  "bottomLeft",
+	})
+
+	buffer, err := file.WriteToBuffer()
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "failed to generate Excel file")
+		return
+	}
+
+	filename := "laporan_aktivitas_harian"
+	if status != nil {
+		filename += "_status_" + strconv.Itoa(int(*status))
+	}
+	filename += ".xlsx"
+
+	c.Header("Content-Disposition", `attachment; filename="`+filename+`"`)
+	c.Header(
+		"Content-Type",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	)
+	c.Header("Cache-Control", "no-store")
+
+	c.Data(
+		http.StatusOK,
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		buffer.Bytes(),
+	)
+}
+
+// ExportPDF godoc
+// GET /api/daily-activities/export/pdf
+func (h *DailyActivityHandler) ExportPDF(c *gin.Context) {
+	status, ok := parseExportStatus(c)
+	if !ok {
+		return
+	}
+
+	activities, err := h.service.FindAllForExport(c.Request.Context(), status)
+	if err != nil {
+		c.Error(err)
+		response.Error(c, http.StatusInternalServerError, "failed to retrieve daily activity export data")
+		return
+	}
+
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*60*60)
+	}
+
+	statusNames := map[int16]string{
+		1: "Draft",
+		2: "Submitted",
+		3: "Approved",
+		4: "Revision",
+	}
+
+	pdf := gofpdf.New("L", "mm", "A4", "")
+	pdf.SetMargins(5, 10, 5)
+	pdf.SetAutoPageBreak(false, 10)
+
+	const (
+		rowHeight = 5.0
+		padding   = 1.5
+	)
+
+	colWidths := []float64{12, 25, 45, 175, 30}
+	headers := []string{
+		"No",
+		"Tanggal",
+		"Nama Pegawai",
+		"Deskripsi Aktivitas",
+		"Status",
+	}
+
+	drawHeader := func() {
+		pdf.SetFont("Arial", "B", 8)
+		pdf.SetFillColor(41, 98, 163)
+		pdf.SetTextColor(255, 255, 255)
+
+		for i, header := range headers {
+			pdf.CellFormat(
+				colWidths[i],
+				8,
+				header,
+				"1",
+				0,
+				"C",
+				true,
+				0,
+				"",
+			)
+		}
+
+		pdf.Ln(-1)
+		pdf.SetTextColor(0, 0, 0)
+	}
+
+	pdf.AddPage()
+	pdf.SetFont("Arial", "B", 14)
+	pdf.CellFormat(0, 8, "LAPORAN AKTIVITAS HARIAN", "", 1, "C", false, 0, "")
+	pdf.Ln(3)
+
+	pdf.SetFont("Arial", "", 8)
+	if status != nil {
+		pdf.CellFormat(
+			0,
+			5,
+			"Status: "+statusNames[*status],
+			"",
+			1,
+			"L",
+			false,
+			0,
+			"",
+		)
+	} else {
+		pdf.CellFormat(0, 5, "Status: Semua Status", "", 1, "L", false, 0, "")
+	}
+	pdf.Ln(2)
+
+	drawHeader()
+
+	for i, activity := range activities {
+		date := activity.ActivityDate.In(loc).Format("02-01-2006")
+		description := activity.Description
+		employeeName := activity.UserName
+		statusName := statusNames[activity.Status]
+
+		// Hitung tinggi baris berdasarkan panjang deskripsi.
+		descriptionLines := pdf.SplitText(description, colWidths[3]-2*padding)
+		nameLines := pdf.SplitText(employeeName, colWidths[2]-2*padding)
+
+		maxLines := len(descriptionLines)
+		if len(nameLines) > maxLines {
+			maxLines = len(nameLines)
+		}
+		if maxLines < 1 {
+			maxLines = 1
+		}
+
+		height := float64(maxLines)*rowHeight + 2*padding
+
+		// Pindah halaman jika baris tidak cukup.
+		if pdf.GetY()+height > 195 {
+			pdf.AddPage()
+			drawHeader()
+		}
+
+		x := pdf.GetX()
+		y := pdf.GetY()
+
+		values := []string{
+			strconv.Itoa(i + 1),
+			date,
+			employeeName,
+			description,
+			statusName,
+		}
+
+		pdf.SetFont("Arial", "", 8)
+
+		for col, value := range values {
+			width := colWidths[col]
+
+			pdf.Rect(x, y, width, height, "D")
+
+			if col == 2 || col == 3 {
+				pdf.SetXY(x+padding, y+padding)
+				pdf.MultiCell(width-2*padding, rowHeight, value, "", "L", false)
+			} else {
+				pdf.SetXY(x, y+(height-rowHeight)/2)
+				align := "C"
+				pdf.CellFormat(width, rowHeight, value, "", 0, align, false, 0, "")
+			}
+
+			x += width
+		}
+
+		pdf.SetXY(5, y+height)
+	}
+
+	var buffer bytes.Buffer
+	if err := pdf.Output(&buffer); err != nil {
+		c.Error(err)
+		response.Error(c, http.StatusInternalServerError, "failed to generate PDF")
+		return
+	}
+
+	filename := "laporan_aktivitas_harian"
+	if status != nil {
+		filename += "_status_" + strconv.Itoa(int(*status))
+	}
+	filename += ".pdf"
+
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Cache-Control", "no-store")
+	c.Data(http.StatusOK, "application/pdf", buffer.Bytes())
 }

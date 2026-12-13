@@ -712,3 +712,12 @@ func (s *DailyActivityService) FindAllPaginated(
 		offset,
 	)
 }
+func (s *DailyActivityService) FindAllForExport(
+	ctx context.Context,
+	status *int16,
+) ([]*entity.DailyActivity, error) {
+	return s.activityRepo.FindAllForExport(
+		ctx,
+		status,
+	)
+}

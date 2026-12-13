@@ -72,6 +72,8 @@ import (
 	inboxRoutes "be-presensi/internal/modules/inbox/routes"
 	inboxService "be-presensi/internal/modules/inbox/service"
 
+	attendanceLogRepository "be-presensi/internal/modules/attendance/repository"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -167,6 +169,7 @@ func main() {
 	// Attendance Module
 	// =========================
 	attendanceRepo := attendanceRepository.NewAttendanceRepository(db)
+	attendanceLogRepo := attendanceLogRepository.NewAttendanceLogRepository(db)
 
 	dailyActivityRepo := dailyActivityRepository.NewDailyActivityRepository(db)
 
@@ -179,6 +182,7 @@ func main() {
 		workScheduleRepo,
 		schoolLocationRepo,
 		notificationSvc,
+		attendanceLogRepo,
 	)
 
 	attendanceHdl := attendanceHandler.NewAttendanceHandler(

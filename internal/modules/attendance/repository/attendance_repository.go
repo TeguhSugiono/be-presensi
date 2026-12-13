@@ -85,6 +85,15 @@ type AttendanceRepository interface {
 		userID int64,
 		isAdmin bool,
 	) (*AttendanceSummary, error)
+
+	FindAllForExport(
+		ctx context.Context,
+		userID int64,
+		isAdmin bool,
+		selectedUserID int64,
+		dateStart time.Time,
+		dateEnd time.Time,
+	) ([]*AttendanceListItem, error)
 }
 
 type attendanceRepository struct {
@@ -498,4 +507,140 @@ func (r *attendanceRepository) GetSummaryRange(
 	}
 
 	return &summary, nil
+}
+
+func (r *attendanceRepository) FindAllForExport(
+	ctx context.Context,
+	userID int64,
+	isAdmin bool,
+	selectedUserID int64,
+	dateStart time.Time,
+	dateEnd time.Time,
+) ([]*AttendanceListItem, error) {
+	var items []*AttendanceListItem
+
+	// Admin:
+	// selectedUserID = 0  -> semua Guru dan Karyawan
+	// selectedUserID > 0  -> user yang dipilih
+	//
+	// Non-admin:
+	// selalu menggunakan userID dari JWT.
+	targetUserID := int64(0)
+
+	if !isAdmin {
+		targetUserID = userID
+	} else if selectedUserID > 0 {
+		targetUserID = selectedUserID
+	}
+
+	query := `
+		SELECT
+			attendances.id,
+			attendances.user_id,
+			users.full_name AS user_name,
+			attendances.attendance_date,
+			attendances.scheduled_start_time,
+			attendances.scheduled_end_time,
+			attendances.check_in_time,
+			attendances.check_in_photo,
+			attendances.check_in_lat,
+			attendances.check_in_lng,
+			attendances.is_out_of_area_in,
+			attendances.keterangan_in,
+			attendances.is_late,
+			attendances.check_out_time,
+			attendances.check_out_photo,
+			attendances.check_out_lat,
+			attendances.check_out_lng,
+			attendances.keterangan_out,
+			attendances.is_out_of_area,
+			attendances.created_at,
+			attendances.updated_at
+		FROM attendances
+		INNER JOIN users
+			ON users.id = attendances.user_id
+		INNER JOIN roles
+			ON roles.id = users.role_id
+		WHERE attendances.is_deleted = false
+			AND users.is_active = true
+			AND users.is_deleted = false
+			AND roles.is_deleted = false
+			AND LOWER(roles.name) IN ('guru', 'karyawan')
+			AND attendances.attendance_date BETWEEN ?::date AND ?::date
+			AND (? = 0 OR users.id = ?)
+
+		UNION ALL
+
+		SELECT
+			NULL::bigint AS id,
+			users.id AS user_id,
+			users.full_name AS user_name,
+			calendar.attendance_date::date AS attendance_date,
+			NULL::time AS scheduled_start_time,
+			NULL::time AS scheduled_end_time,
+			NULL::timestamp AS check_in_time,
+			NULL::text AS check_in_photo,
+			NULL::numeric AS check_in_lat,
+			NULL::numeric AS check_in_lng,
+			NULL::boolean AS is_out_of_area_in,
+			NULL::text AS keterangan_in,
+			NULL::boolean AS is_late,
+			NULL::timestamp AS check_out_time,
+			NULL::text AS check_out_photo,
+			NULL::numeric AS check_out_lat,
+			NULL::numeric AS check_out_lng,
+			NULL::text AS keterangan_out,
+			NULL::boolean AS is_out_of_area,
+			NULL::timestamp AS created_at,
+			NULL::timestamp AS updated_at
+		FROM generate_series(
+			?::date,
+			?::date,
+			INTERVAL '1 day'
+		) AS calendar(attendance_date)
+		CROSS JOIN users
+		INNER JOIN roles
+			ON roles.id = users.role_id
+		WHERE users.is_active = true
+			AND users.is_deleted = false
+			AND roles.is_deleted = false
+			AND LOWER(roles.name) IN ('guru', 'karyawan')
+			AND (? = 0 OR users.id = ?)
+			AND NOT EXISTS (
+				SELECT 1
+				FROM attendances
+				WHERE attendances.user_id = users.id
+					AND attendances.attendance_date = calendar.attendance_date::date
+					AND attendances.is_deleted = false
+			)
+	`
+
+	// Urutkan hasil UNION ALL berdasarkan pegawai,
+	// kemudian tanggal secara ascending.
+	orderedQuery := `
+		SELECT *
+		FROM (
+			` + query + `
+		) AS attendance_items
+		ORDER BY
+			user_name ASC,
+			user_id ASC,
+			attendance_date ASC
+	`
+
+	err := r.db.WithContext(ctx).
+		Raw(
+			orderedQuery,
+			dateStart, dateEnd,
+			targetUserID, targetUserID,
+			dateStart, dateEnd,
+			targetUserID, targetUserID,
+		).
+		Scan(&items).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	return items, nil
 }
