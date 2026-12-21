@@ -954,6 +954,7 @@ func (s *AttendanceService) GetSummaryRange(
 // each actual status change in attendance_logs within the same transaction.
 // AdminUpdateAttendance changes check-in and/or check-out status and records
 // each actual status change in attendance_logs within the same transaction.
+
 func (s *AttendanceService) AdminUpdateAttendance(
 	ctx context.Context,
 	adminID int64,
@@ -984,10 +985,30 @@ func (s *AttendanceService) AdminUpdateAttendance(
 	if err != nil {
 		return nil, err
 	}
-	attendanceDate, err := time.ParseInLocation("2006-01-02", req.AttendanceDate, loc)
-	if err != nil {
-		return nil, errors.New("attendance_date must use YYYY-MM-DD format")
+
+	attendanceDate := time.Now().In(loc)
+	dateParam := strings.TrimSpace(req.AttendanceDate)
+
+	if dateParam != "" {
+		attendanceDate, err = time.ParseInLocation(
+			"2006-01-02",
+			dateParam,
+			loc,
+		)
+		if err != nil {
+			return nil, errors.New(
+				"attendance_date must use YYYY-MM-DD format",
+			)
+		}
 	}
+
+	attendanceDate = time.Date(
+		attendanceDate.Year(),
+		attendanceDate.Month(),
+		attendanceDate.Day(),
+		0, 0, 0, 0,
+		loc,
+	)
 
 	// Only Admin may change another user's attendance status.
 	admin, err := s.userRepo.FindByID(adminID)
@@ -1059,6 +1080,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 		// Keep logs in memory until the attendance row has an ID.
 		pendingLogs := make([]*attendanceEntity.AttendanceLog, 0, 2)
 
+		// CHECK-IN
 		if req.StatusIn != nil {
 			oldSnapshot := map[string]interface{}{
 				"status_in":         attendance.StatusIn,
@@ -1073,9 +1095,21 @@ func (s *AttendanceService) AdminUpdateAttendance(
 
 			oldStatus := attendance.StatusIn
 			statusChanged := oldStatus == nil || *oldStatus != *req.StatusIn
+
 			if statusChanged {
 				status := *req.StatusIn
 				attendance.StatusIn = &status
+
+				if status == 1 {
+					checkInTime := time.Date(
+						attendanceDate.Year(),
+						attendanceDate.Month(),
+						attendanceDate.Day(),
+						6, 30, 0, 0,
+						loc,
+					)
+					attendance.CheckInTime = &checkInTime
+				}
 
 				if status == 2 {
 					attendance.CheckInTime = nil
@@ -1102,6 +1136,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 				if marshalErr != nil {
 					return marshalErr
 				}
+
 				newJSON, marshalErr := json.Marshal(newSnapshot)
 				if marshalErr != nil {
 					return marshalErr
@@ -1121,6 +1156,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 			}
 		}
 
+		// CHECK-OUT
 		if req.StatusOut != nil {
 			oldSnapshot := map[string]interface{}{
 				"status_out":      attendance.StatusOut,
@@ -1134,9 +1170,21 @@ func (s *AttendanceService) AdminUpdateAttendance(
 
 			oldStatus := attendance.StatusOut
 			statusChanged := oldStatus == nil || *oldStatus != *req.StatusOut
+
 			if statusChanged {
 				status := *req.StatusOut
 				attendance.StatusOut = &status
+
+				if status == 1 {
+					checkOutTime := time.Date(
+						attendanceDate.Year(),
+						attendanceDate.Month(),
+						attendanceDate.Day(),
+						13, 0, 0, 0,
+						loc,
+					)
+					attendance.CheckOutTime = &checkOutTime
+				}
 
 				if status == 2 {
 					attendance.CheckOutTime = nil
@@ -1161,6 +1209,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 				if marshalErr != nil {
 					return marshalErr
 				}
+
 				newJSON, marshalErr := json.Marshal(newSnapshot)
 				if marshalErr != nil {
 					return marshalErr
@@ -1185,6 +1234,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 			if len(pendingLogs) == 0 {
 				return errors.New("no attendance status change detected")
 			}
+
 			if err := txAttendanceRepo.Create(ctx, attendance); err != nil {
 				return err
 			}
@@ -1202,6 +1252,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 		attendanceID := attendance.ID
 		for _, log := range pendingLogs {
 			log.AttendanceID = &attendanceID
+
 			if err := txAttendanceLogRepo.Create(ctx, log); err != nil {
 				return err
 			}
@@ -1210,6 +1261,7 @@ func (s *AttendanceService) AdminUpdateAttendance(
 		result = attendance
 		return nil
 	})
+
 	if err != nil {
 		return nil, err
 	}

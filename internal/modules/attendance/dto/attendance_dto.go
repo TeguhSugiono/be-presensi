@@ -132,7 +132,7 @@ type AttendanceSummaryRangeResponse struct {
 
 type AdminUpdateAttendanceRequest struct {
 	UserID         int64  `json:"user_id" binding:"required"`
-	AttendanceDate string `json:"attendance_date" binding:"required"`
+	AttendanceDate string `json:"attendance_date"`
 	StatusIn       *int16 `json:"status_in"`
 	StatusOut      *int16 `json:"status_out"`
 	Description    string `json:"description" binding:"required"`
