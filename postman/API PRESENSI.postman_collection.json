@@ -433,7 +433,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n    \"email\": \"teguh@gmail.com\",\r\n    \"password\": \"teguh12345\"\r\n}\r\n\r\n\r\n// {\r\n//     \"email\": \"bagus@gmail.com\",\r\n//     \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"jaka@gmail.com\", \r\n//     \"password\": \"845656735\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"anang@gmail.com\",\r\n//     \"password\": \"65675456465\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"wiro@gmail.com\",\r\n//     \"password\": \"987654321\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"staff@gmail.com\",\r\n//     \"password\": \"87654345\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"jaenudin@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"yulianti@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }",
+              "raw": "// {\r\n//     \"email\": \"teguh@gmail.com\",\r\n//     \"password\": \"teguh12345\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"bagus@gmail.com\",\r\n//     \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"jaka@gmail.com\", \r\n//     \"password\": \"845656735\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"anang@gmail.com\",\r\n//     \"password\": \"65675456465\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"wiro@gmail.com\",\r\n//     \"password\": \"987654321\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"staff@gmail.com\",\r\n//     \"password\": \"87654345\"\r\n// }\r\n\r\n{\r\n  \"email\": \"jaenudin@gmail.com\",\r\n  \"password\": \"12345678\"\r\n}\r\n\r\n// {\r\n//   \"email\": \"yulianti@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2271,7 +2271,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_06gl}}",
+                  "value": "{{json_web_token_0zji}}",
                   "type": "string"
                 }
               ]
@@ -2280,7 +2280,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// {\r\n//   \"quarter_task_detail_id\": 11,\r\n//   \"comment\": \"Mohon lengkapi bukti kegiatan.\",\r\n//   \"status\": 2 //revisi\r\n// }\r\n\r\n{\r\n  \"quarter_task_detail_id\": 11,\r\n  \"comment\": \"Laporan sudah sesuai dan disetujui.\",\r\n  \"status\": 1 //accept\r\n}",
+              "raw": "// {\r\n//   \"quarter_task_detail_id\": 11,\r\n//   \"comment\": \"Mohon lengkapi bukti kegiatan.\",\r\n//   \"status\": 2 //revisi\r\n// }\r\n\r\n{\r\n  \"quarter_task_detail_id\": 14,\r\n  \"comment\": \"Laporan sudah sesuai dan disetujui.\",\r\n  \"status\": 1 //accept\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2331,6 +2331,17 @@
                 "9",
                 "comments"
               ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Summary Quartar Year",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": ""
             }
           },
           "response": []
@@ -2483,7 +2494,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0vzu}}",
+                  "value": "{{json_web_token_00oj}}",
                   "type": "string"
                 }
               ]
@@ -2491,7 +2502,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/attendances/export/excel?date_start=2026-12-01&date_end=2026-12-13",
+              "raw": "http://localhost:8080/api/attendances/export/excel?user_id=15&date_end=2026-12-23&date_start=2026-12-10",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2505,12 +2516,16 @@
               ],
               "query": [
                 {
-                  "key": "date_start",
-                  "value": "2026-12-01"
+                  "key": "user_id",
+                  "value": "15"
                 },
                 {
                   "key": "date_end",
-                  "value": "2026-12-13"
+                  "value": "2026-12-23"
+                },
+                {
+                  "key": "date_start",
+                  "value": "2026-12-10"
                 }
               ]
             }
@@ -2525,7 +2540,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_06gl}}",
+                  "value": "{{json_web_token_04lc}}",
                   "type": "string"
                 }
               ]
@@ -2533,7 +2548,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/attendances/export/pdf?date_start=2026-12-01&date_end=2026-12-13",
+              "raw": "http://localhost:8080/api/attendances/export/pdf?date_start=2026-12-01&date_end=2026-12-23&user_id=15",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2552,7 +2567,11 @@
                 },
                 {
                   "key": "date_end",
-                  "value": "2026-12-13"
+                  "value": "2026-12-23"
+                },
+                {
+                  "key": "user_id",
+                  "value": "15"
                 }
               ]
             }
@@ -2567,7 +2586,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_06gl}}",
+                  "value": "{{json_web_token_12yq}}",
                   "type": "string"
                 }
               ]
@@ -2575,7 +2594,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/daily-activities/export/excel",
+              "raw": "http://localhost:8080/api/daily-activities/export/excel?user_id=15",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2592,6 +2611,10 @@
                   "key": "status",
                   "value": "3",
                   "disabled": true
+                },
+                {
+                  "key": "user_id",
+                  "value": "15"
                 }
               ]
             }
@@ -2606,7 +2629,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_06gl}}",
+                  "value": "{{json_web_token_12yq}}",
                   "type": "string"
                 }
               ]
@@ -2614,7 +2637,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/daily-activities/export/pdf",
+              "raw": "http://localhost:8080/api/daily-activities/export/pdf?user_id=8",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2631,6 +2654,10 @@
                   "key": "status",
                   "value": "3",
                   "disabled": true
+                },
+                {
+                  "key": "user_id",
+                  "value": "8"
                 }
               ]
             }
@@ -2645,7 +2672,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_06gl}}",
+                  "value": "{{json_web_token_0zji}}",
                   "type": "string"
                 }
               ]
@@ -2670,6 +2697,11 @@
                   "key": "status",
                   "value": "3",
                   "disabled": true
+                },
+                {
+                  "key": "user_id",
+                  "value": "",
+                  "disabled": true
                 }
               ]
             }
@@ -2684,7 +2716,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_06gl}}",
+                  "value": "{{json_web_token_0zji}}",
                   "type": "string"
                 }
               ]
@@ -2692,7 +2724,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf",
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf?user_id=15",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2709,6 +2741,10 @@
                   "key": "status",
                   "value": "3",
                   "disabled": true
+                },
+                {
+                  "key": "user_id",
+                  "value": "15"
                 }
               ]
             }
@@ -3039,6 +3075,22 @@
     },
     {
       "key": "json_web_token_0rl4",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_04lc",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_00oj",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_12yq",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0zji",
       "secret": true
     }
   ]
