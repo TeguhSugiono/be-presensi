@@ -127,10 +127,9 @@ func parseQuarterTaskID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	return id, err == nil && id > 0
 }
-
 func parseSubmissionExportFilters(
 	c *gin.Context,
-) (string, *int, *int64, bool) {
+) (string, *int, *int64, int64, bool) {
 	search := strings.TrimSpace(c.Query("search"))
 
 	var year *int
@@ -143,7 +142,7 @@ func parseSubmissionExportFilters(
 				http.StatusBadRequest,
 				"year must be a valid year",
 			)
-			return "", nil, nil, false
+			return "", nil, nil, 0, false
 		}
 		year = &parsed
 	}
@@ -158,12 +157,27 @@ func parseSubmissionExportFilters(
 				http.StatusBadRequest,
 				"quarter_task_id must be a positive integer",
 			)
-			return "", nil, nil, false
+			return "", nil, nil, 0, false
 		}
 		quarterTaskID = &parsed
 	}
 
-	return search, year, quarterTaskID, true
+	var selectedUserID int64
+
+	if value := c.Query("user_id"); value != "" {
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || parsed < 1 {
+			response.Error(
+				c,
+				http.StatusBadRequest,
+				"user_id must be a positive integer",
+			)
+			return "", nil, nil, 0, false
+		}
+		selectedUserID = parsed
+	}
+
+	return search, year, quarterTaskID, selectedUserID, true
 }
 
 func quarterTaskStatusLabel(status *int16) string {
@@ -207,19 +221,38 @@ func quarterTaskSubmittedAt(value *time.Time) string {
 }
 
 func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
-	search, year, quarterTaskID, ok := parseSubmissionExportFilters(c)
+	requesterID, ok := middleware.GetUserID(c)
+	if !ok || requesterID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid authenticated user")
+		return
+	}
+
+	search, year, quarterTaskID, selectedUserID, ok :=
+		parseSubmissionExportFilters(c)
 	if !ok {
 		return
 	}
 
 	details, err := h.service.FindAllSubmissionsForExport(
 		c.Request.Context(),
+		requesterID,
+		selectedUserID,
 		search,
 		year,
 		quarterTaskID,
 	)
 	if err != nil {
 		c.Error(err)
+
+		if errors.Is(err, detailService.ErrQuarterTaskSubmissionUserNotFound) {
+			response.Error(
+				c,
+				http.StatusNotFound,
+				"quarter task submission user not found",
+			)
+			return
+		}
+
 		response.Error(
 			c,
 			http.StatusInternalServerError,
@@ -379,19 +412,38 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 }
 
 func (h *QuarterTaskDetailHandler) ExportExcel(c *gin.Context) {
-	search, year, quarterTaskID, ok := parseSubmissionExportFilters(c)
+	requesterID, ok := middleware.GetUserID(c)
+	if !ok || requesterID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid authenticated user")
+		return
+	}
+
+	search, year, quarterTaskID, selectedUserID, ok :=
+		parseSubmissionExportFilters(c)
 	if !ok {
 		return
 	}
 
 	details, err := h.service.FindAllSubmissionsForExport(
 		c.Request.Context(),
+		requesterID,
+		selectedUserID,
 		search,
 		year,
 		quarterTaskID,
 	)
 	if err != nil {
 		c.Error(err)
+
+		if errors.Is(err, detailService.ErrQuarterTaskSubmissionUserNotFound) {
+			response.Error(
+				c,
+				http.StatusNotFound,
+				"quarter task submission user not found",
+			)
+			return
+		}
+
 		response.Error(
 			c,
 			http.StatusInternalServerError,

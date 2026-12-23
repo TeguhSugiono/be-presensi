@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -11,34 +12,40 @@ import (
 	"be-presensi/internal/modules/daily_activity/entity"
 	dailyActivityRepository "be-presensi/internal/modules/daily_activity/repository"
 
+	userRepository "be-presensi/internal/modules/user/repository"
+
 	"gorm.io/gorm"
 )
 
 var (
-	ErrAttendanceNotFound       = errors.New("attendance not found")
-	ErrAttendanceAlreadyChecked = errors.New("attendance has already been checked out")
-	ErrActivityAlreadyExists    = errors.New("daily activity already exists")
-	ErrActivityNotFound         = errors.New("daily activity not found")
-	ErrActivityLocked           = errors.New("daily activity is already locked")
-	ErrDescriptionRequired      = errors.New("description is required")
-	ErrCheckInRequired          = errors.New("please check in before creating daily activity")
+	ErrAttendanceNotFound        = errors.New("attendance not found")
+	ErrAttendanceAlreadyChecked  = errors.New("attendance has already been checked out")
+	ErrActivityAlreadyExists     = errors.New("daily activity already exists")
+	ErrActivityNotFound          = errors.New("daily activity not found")
+	ErrActivityLocked            = errors.New("daily activity is already locked")
+	ErrDescriptionRequired       = errors.New("description is required")
+	ErrCheckInRequired           = errors.New("please check in before creating daily activity")
+	ErrDailyActivityUserNotFound = errors.New("daily activity user not found")
 )
 
 type DailyActivityService struct {
 	db             *gorm.DB
 	attendanceRepo attendanceRepository.AttendanceRepository
 	activityRepo   dailyActivityRepository.DailyActivityRepository
+	userRepo       userRepository.UserRepository
 }
 
 func NewDailyActivityService(
 	db *gorm.DB,
 	attendanceRepo attendanceRepository.AttendanceRepository,
 	activityRepo dailyActivityRepository.DailyActivityRepository,
+	userRepo userRepository.UserRepository,
 ) *DailyActivityService {
 	return &DailyActivityService{
 		db:             db,
 		attendanceRepo: attendanceRepo,
 		activityRepo:   activityRepo,
+		userRepo:       userRepo,
 	}
 }
 
@@ -714,10 +721,82 @@ func (s *DailyActivityService) FindAllPaginated(
 }
 func (s *DailyActivityService) FindAllForExport(
 	ctx context.Context,
+	requesterID int64,
+	selectedUserID int64,
 	status *int16,
 ) ([]*entity.DailyActivity, error) {
+	if requesterID <= 0 {
+		return nil, ErrDailyActivityUserNotFound
+	}
+
+	// Validasi user yang sedang login.
+	requester, err := s.userRepo.FindByIDWithRole(requesterID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrDailyActivityUserNotFound
+		}
+		return nil, err
+	}
+
+	if requester == nil || requester.Role == nil {
+		return nil, ErrDailyActivityUserNotFound
+	}
+
+	isAdmin := strings.EqualFold(
+		strings.TrimSpace(*requester.Role),
+		"Admin",
+	)
+
+	// Default: user hanya dapat melihat data sendiri.
+	targetUserID := requesterID
+
+	if isAdmin {
+		if selectedUserID > 0 {
+			target, err := s.userRepo.FindByIDWithRole(selectedUserID)
+			if err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return nil, ErrDailyActivityUserNotFound
+				}
+				return nil, err
+			}
+
+			if target == nil || target.Role == nil {
+				return nil, ErrDailyActivityUserNotFound
+			}
+
+			targetRole := strings.TrimSpace(*target.Role)
+
+			if !strings.EqualFold(targetRole, "Guru") &&
+				!strings.EqualFold(targetRole, "Karyawan") {
+				return nil, ErrDailyActivityUserNotFound
+			}
+
+			targetUserID = selectedUserID
+		}
+	} else {
+		// Non-admin hanya boleh mengekspor data miliknya sendiri.
+		requesterRole := strings.TrimSpace(*requester.Role)
+
+		if !strings.EqualFold(requesterRole, "Guru") &&
+			!strings.EqualFold(requesterRole, "Karyawan") {
+			return nil, ErrDailyActivityUserNotFound
+		}
+	}
+
+	fmt.Printf(
+		"[DAILY ACTIVITY EXPORT] requesterID=%d role=%s isAdmin=%v selectedUserID=%d targetUserID=%d\n",
+		requesterID,
+		*requester.Role,
+		isAdmin,
+		selectedUserID,
+		targetUserID,
+	)
+
 	return s.activityRepo.FindAllForExport(
 		ctx,
+		targetUserID,
+		isAdmin,
+		selectedUserID,
 		status,
 	)
 }

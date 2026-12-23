@@ -204,6 +204,7 @@ func main() {
 		db,
 		attendanceRepo,
 		dailyActivityRepo,
+		userRepo,
 	)
 
 	dailyActivityHdl := dailyActivityHandler.NewDailyActivityHandler(
@@ -231,13 +232,16 @@ func main() {
 		db,
 		quarterTaskRepo,
 		quarterTaskDetailRepo,
+		userRepo,
 	)
 
+	// Service Detail
 	// Service Detail
 	quarterTaskDetailSvc := quarterTaskDetailService.NewQuarterTaskDetailService(
 		db,
 		quarterTaskRepo,
 		quarterTaskDetailRepo,
+		userRepo,
 	)
 
 	// Handler Header

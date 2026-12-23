@@ -78,6 +78,9 @@ type QuarterTaskDetailRepository interface {
 
 	FindAllSubmissionsForExport(
 		ctx context.Context,
+		userID int64,
+		isAdmin bool,
+		selectedUserID int64,
 		search string,
 		year *int,
 		quarterTaskID *int64,
@@ -415,9 +418,11 @@ func (r *quarterTaskDetailRepository) UpdateReviewStatus(
 
 	return nil
 }
-
 func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
 	ctx context.Context,
+	userID int64,
+	isAdmin bool,
+	selectedUserID int64,
 	search string,
 	year *int,
 	quarterTaskID *int64,
@@ -427,16 +432,46 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
 	query := r.db.WithContext(ctx).
 		Model(&entity.QuarterTaskDetail{}).
 		Joins(
-			"LEFT JOIN users ON users.id = quarter_task_details.user_id",
+			"INNER JOIN users ON users.id = quarter_task_details.user_id",
+		).
+		Joins(
+			"INNER JOIN roles ON roles.id = users.role_id",
 		).
 		Joins(
 			"INNER JOIN quarter_tasks ON quarter_tasks.id = quarter_task_details.quarter_task_id",
 		).
 		Where(
-			"quarter_task_details.is_deleted = ? AND quarter_tasks.is_deleted = ?",
+			"quarter_task_details.is_deleted = ? AND "+
+				"quarter_tasks.is_deleted = ? AND "+
+				"users.is_deleted = ? AND "+
+				"users.is_active = ? AND "+
+				"roles.is_deleted = ? AND "+
+				"roles.name IN ?",
 			false,
 			false,
+			false,
+			true,
+			false,
+			[]string{"Guru", "Karyawan"},
 		)
+
+	// Hak akses berdasarkan role.
+	if isAdmin {
+		// Admin memilih user tertentu.
+		if selectedUserID > 0 {
+			query = query.Where(
+				"quarter_task_details.user_id = ?",
+				selectedUserID,
+			)
+		}
+		// Admin tanpa user_id: seluruh Guru dan Karyawan.
+	} else {
+		// Guru/Karyawan hanya dapat melihat data sendiri.
+		query = query.Where(
+			"quarter_task_details.user_id = ?",
+			userID,
+		)
+	}
 
 	search = strings.TrimSpace(search)
 
@@ -478,36 +513,3 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
 
 	return details, nil
 }
-
-// func (r *quarterTaskDetailRepository) UpdateReviewStatus(
-// 	ctx context.Context,
-// 	id int64,
-// 	//status string,
-// 	status int16,
-// 	updatedBy int64,
-// 	updatedAt time.Time,
-// ) error {
-// 	result := r.db.WithContext(ctx).
-// 		Model(&entity.QuarterTaskDetail{}).
-// 		Where(
-// 			"id = ? AND status = ? AND is_deleted = ?",
-// 			id,
-// 			"submitted",
-// 			false,
-// 		).
-// 		Updates(map[string]interface{}{
-// 			"status":     status,
-// 			"updated_by": updatedBy,
-// 			"updated_at": updatedAt,
-// 		})
-
-// 	if result.Error != nil {
-// 		return result.Error
-// 	}
-
-// 	if result.RowsAffected == 0 {
-// 		return gorm.ErrRecordNotFound
-// 	}
-
-// 	return nil
-// }

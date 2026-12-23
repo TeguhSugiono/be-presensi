@@ -1066,7 +1066,17 @@ func (h *AttendanceHandler) ExportExcel(c *gin.Context) {
 		dateStart,
 		dateEnd,
 	)
+
 	if err != nil {
+		if errors.Is(err, service.ErrAttendanceUserNotFound) {
+			response.Error(
+				c,
+				http.StatusNotFound,
+				err.Error(),
+			)
+			return
+		}
+
 		c.Error(err)
 		response.Error(
 			c,
@@ -1431,7 +1441,17 @@ func (h *AttendanceHandler) ExportPDF(c *gin.Context) {
 		dateStart,
 		dateEnd,
 	)
+
 	if err != nil {
+		if errors.Is(err, service.ErrAttendanceUserNotFound) {
+			response.Error(
+				c,
+				http.StatusNotFound,
+				err.Error(),
+			)
+			return
+		}
+
 		c.Error(err)
 		response.Error(
 			c,

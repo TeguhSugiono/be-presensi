@@ -12,6 +12,8 @@ import (
 	quarterTaskDetailEntity "be-presensi/internal/modules/quarter_task_detail/entity"
 	quarterTaskDetailRepository "be-presensi/internal/modules/quarter_task_detail/repository"
 
+	userRepository "be-presensi/internal/modules/user/repository"
+
 	"gorm.io/gorm"
 )
 
@@ -27,17 +29,20 @@ type QuarterTaskService struct {
 	db         *gorm.DB
 	taskRepo   quarterTaskRepository.QuarterTaskRepository
 	detailRepo quarterTaskDetailRepository.QuarterTaskDetailRepository
+	userRepo   userRepository.UserRepository
 }
 
 func NewQuarterTaskService(
 	db *gorm.DB,
 	taskRepo quarterTaskRepository.QuarterTaskRepository,
 	detailRepo quarterTaskDetailRepository.QuarterTaskDetailRepository,
+	userRepo userRepository.UserRepository,
 ) *QuarterTaskService {
 	return &QuarterTaskService{
 		db:         db,
 		taskRepo:   taskRepo,
 		detailRepo: detailRepo,
+		userRepo:   userRepo,
 	}
 }
 
@@ -260,4 +265,30 @@ func (s *QuarterTaskService) FindAllByYear(
 	year int,
 ) ([]*entity.QuarterTask, error) {
 	return s.taskRepo.FindAllByYear(ctx, year)
+}
+
+func (s *QuarterTaskService) GetSummaryQuarterYear(
+	ctx context.Context,
+	userID int64,
+) ([]quarterTaskRepository.QuarterTaskSummary, error) {
+	user, err := s.userRepo.FindByIDWithRole(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if user.Role == nil {
+		return nil, errors.New("user role not found")
+	}
+
+	isAdmin := *user.Role == "Admin"
+
+	if !isAdmin && *user.Role != "Guru" && *user.Role != "Karyawan" {
+		return nil, errors.New("user role is not allowed")
+	}
+
+	return s.taskRepo.GetSummaryQuarterYear(
+		ctx,
+		userID,
+		isAdmin,
+	)
 }

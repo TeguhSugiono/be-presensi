@@ -56,13 +56,23 @@ func RegisterDailyActivityRoutes(
 
 	group.GET(
 		"/export/excel",
-		middleware.AdminMiddleware(userRepo, roleRepo),
 		dailyActivityHandler.ExportExcel,
 	)
 
 	group.GET(
 		"/export/pdf",
-		middleware.AdminMiddleware(userRepo, roleRepo),
 		dailyActivityHandler.ExportPDF,
 	)
+
+	// group.GET(
+	// 	"/export/excel",
+	// 	middleware.AdminMiddleware(userRepo, roleRepo),
+	// 	dailyActivityHandler.ExportExcel,
+	// )
+
+	// group.GET(
+	// 	"/export/pdf",
+	// 	middleware.AdminMiddleware(userRepo, roleRepo),
+	// 	dailyActivityHandler.ExportPDF,
+	// )
 }

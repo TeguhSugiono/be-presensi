@@ -366,3 +366,27 @@ func (h *QuarterTaskHandler) FindAllByYear(c *gin.Context) {
 		data,
 	)
 }
+
+func (h *QuarterTaskHandler) GetSummaryQuarterYear(c *gin.Context) {
+	userID, ok := middleware.GetUserID(c)
+	if !ok || userID <= 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid authenticated user")
+		return
+	}
+
+	summaries, err := h.service.GetSummaryQuarterYear(
+		c.Request.Context(),
+		userID,
+	)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+
+	response.Success(
+		c,
+		http.StatusOK,
+		"quarter task summary retrieved successfully",
+		summaries,
+	)
+}

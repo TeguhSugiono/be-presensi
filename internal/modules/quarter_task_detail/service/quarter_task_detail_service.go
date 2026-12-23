@@ -12,15 +12,18 @@ import (
 	"be-presensi/internal/modules/quarter_task_detail/entity"
 	quarterTaskDetailRepository "be-presensi/internal/modules/quarter_task_detail/repository"
 
+	userRepository "be-presensi/internal/modules/user/repository"
+
 	"gorm.io/gorm"
 )
 
 var (
-	ErrQuarterTaskNotFound       = errors.New("quarter task not found")
-	ErrQuarterTaskDetailNotFound = errors.New("quarter task detail not found")
-	ErrAchievementRequired       = errors.New("achievement text is required")
-	ErrInvalidQuarterTaskAction  = errors.New("invalid quarter task action")
-	ErrQuarterTaskDetailLocked   = errors.New("quarter task detail is already submitted")
+	ErrQuarterTaskNotFound               = errors.New("quarter task not found")
+	ErrQuarterTaskDetailNotFound         = errors.New("quarter task detail not found")
+	ErrAchievementRequired               = errors.New("achievement text is required")
+	ErrInvalidQuarterTaskAction          = errors.New("invalid quarter task action")
+	ErrQuarterTaskDetailLocked           = errors.New("quarter task detail is already submitted")
+	ErrQuarterTaskSubmissionUserNotFound = errors.New("quarter task submission user not found")
 )
 
 // const (
@@ -45,17 +48,20 @@ type QuarterTaskDetailService struct {
 	db         *gorm.DB
 	taskRepo   quarterTaskRepository.QuarterTaskRepository
 	detailRepo quarterTaskDetailRepository.QuarterTaskDetailRepository
+	userRepo   userRepository.UserRepository
 }
 
 func NewQuarterTaskDetailService(
 	db *gorm.DB,
 	taskRepo quarterTaskRepository.QuarterTaskRepository,
 	detailRepo quarterTaskDetailRepository.QuarterTaskDetailRepository,
+	userRepo userRepository.UserRepository,
 ) *QuarterTaskDetailService {
 	return &QuarterTaskDetailService{
 		db:         db,
 		taskRepo:   taskRepo,
 		detailRepo: detailRepo,
+		userRepo:   userRepo,
 	}
 }
 
@@ -288,14 +294,92 @@ func (s *QuarterTaskDetailService) FindAllSubmissionsPaginated(
 		offset,
 	)
 }
+
+// func (s *QuarterTaskDetailService) FindAllSubmissionsForExport(
+// 	ctx context.Context,
+// 	search string,
+// 	year *int,
+// 	quarterTaskID *int64,
+// ) ([]*entity.QuarterTaskDetail, error) {
+// 	return s.detailRepo.FindAllSubmissionsForExport(
+// 		ctx,
+// 		strings.TrimSpace(search),
+// 		year,
+// 		quarterTaskID,
+// 	)
+// }
+
 func (s *QuarterTaskDetailService) FindAllSubmissionsForExport(
 	ctx context.Context,
+	requesterID int64,
+	selectedUserID int64,
 	search string,
 	year *int,
 	quarterTaskID *int64,
 ) ([]*entity.QuarterTaskDetail, error) {
+	if requesterID <= 0 {
+		return nil, ErrQuarterTaskSubmissionUserNotFound
+	}
+
+	// Validasi user yang sedang login.
+	requester, err := s.userRepo.FindByIDWithRole(requesterID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrQuarterTaskSubmissionUserNotFound
+		}
+		return nil, err
+	}
+
+	if requester == nil || requester.Role == nil {
+		return nil, ErrQuarterTaskSubmissionUserNotFound
+	}
+
+	isAdmin := strings.EqualFold(
+		strings.TrimSpace(*requester.Role),
+		"Admin",
+	)
+
+	// Default: user hanya dapat melihat data sendiri.
+	targetUserID := requesterID
+
+	if isAdmin {
+		if selectedUserID > 0 {
+			target, err := s.userRepo.FindByIDWithRole(selectedUserID)
+			if err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return nil, ErrQuarterTaskSubmissionUserNotFound
+				}
+				return nil, err
+			}
+
+			if target == nil || target.Role == nil {
+				return nil, ErrQuarterTaskSubmissionUserNotFound
+			}
+
+			targetRole := strings.TrimSpace(*target.Role)
+
+			if !strings.EqualFold(targetRole, "Guru") &&
+				!strings.EqualFold(targetRole, "Karyawan") {
+				return nil, ErrQuarterTaskSubmissionUserNotFound
+			}
+
+			targetUserID = selectedUserID
+		}
+	} else {
+		// Non-admin hanya boleh mengekspor data miliknya sendiri.
+		requesterRole := strings.TrimSpace(*requester.Role)
+
+		if !strings.EqualFold(requesterRole, "Guru") &&
+			!strings.EqualFold(requesterRole, "Karyawan") {
+			return nil, ErrQuarterTaskSubmissionUserNotFound
+		}
+	}
+
 	return s.detailRepo.FindAllSubmissionsForExport(
 		ctx,
+		targetUserID,
+		isAdmin,
+		selectedUserID,
 		strings.TrimSpace(search),
 		year,
 		quarterTaskID,

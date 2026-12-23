@@ -19,17 +19,20 @@ func RegisterQuarterTaskRoutes(
 ) {
 
 	// ==========================================
-	// ADMIN SUBMISSION LIST
+	// QUARTER TASK SUBMISSION ROUTES
 	// ==========================================
 	submissionGroup := router.Group("/api/quarter-task-submissions")
 	submissionGroup.Use(middleware.AuthMiddleware())
-	submissionGroup.Use(middleware.AdminMiddleware(userRepo, roleRepo))
 
+	// Khusus Admin: daftar seluruh submissions.
 	submissionGroup.GET(
 		"",
+		middleware.AdminMiddleware(userRepo, roleRepo),
 		quarterTaskDetailHandler.FindAllSubmissionsPaginated,
 	)
 
+	// Export: Admin, Guru, dan Karyawan.
+	// Hak akses data ditentukan di service.
 	submissionGroup.GET(
 		"/export/excel",
 		quarterTaskDetailHandler.ExportExcel,
@@ -40,9 +43,17 @@ func RegisterQuarterTaskRoutes(
 		quarterTaskDetailHandler.ExportPDF,
 	)
 
-	// Semua endpoint Quarter Task wajib login.
+	// ==========================================
+	// QUARTER TASK ROUTES
+	// Semua endpoint wajib login.
+	// ==========================================
 	group := router.Group("/api/quarter-tasks")
 	group.Use(middleware.AuthMiddleware())
+
+	group.GET(
+		"/getsummaryquartaryear",
+		quarterTaskHandler.GetSummaryQuarterYear,
+	)
 
 	// ==========================================
 	// ADMIN ROUTES

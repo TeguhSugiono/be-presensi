@@ -74,6 +74,9 @@ type DailyActivityRepository interface {
 
 	FindAllForExport(
 		ctx context.Context,
+		userID int64,
+		isAdmin bool,
+		selectedUserID int64,
 		status *int16,
 	) ([]*entity.DailyActivity, error)
 }
@@ -371,6 +374,9 @@ func (r *dailyActivityRepository) UpdateReviewStatus(
 
 func (r *dailyActivityRepository) FindAllForExport(
 	ctx context.Context,
+	userID int64,
+	isAdmin bool,
+	selectedUserID int64,
 	status *int16,
 ) ([]*entity.DailyActivity, error) {
 	var activities []*entity.DailyActivity
@@ -385,9 +391,28 @@ func (r *dailyActivityRepository) FindAllForExport(
 	query := r.db.WithContext(ctx).
 		Model(&entity.DailyActivity{}).
 		Joins(
-			"LEFT JOIN users ON users.id = daily_activities.user_id",
+			"INNER JOIN users ON users.id = daily_activities.user_id",
 		).
-		Where("daily_activities.is_deleted = ?", false)
+		Joins(
+			"INNER JOIN roles ON roles.id = users.role_id",
+		).
+		Where("daily_activities.is_deleted = ?", false).
+		Where("users.is_deleted = ?", false).
+		Where("users.is_active = ?", true).
+		Where("roles.is_deleted = ?", false).
+		Where("roles.name IN ?", []string{"Guru", "Karyawan"})
+
+	if !isAdmin {
+		query = query.Where(
+			"daily_activities.user_id = ?",
+			userID,
+		)
+	} else if selectedUserID > 0 {
+		query = query.Where(
+			"daily_activities.user_id = ?",
+			selectedUserID,
+		)
+	}
 
 	if status != nil {
 		query = query.Where(

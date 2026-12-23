@@ -352,6 +352,7 @@ func (h *DailyActivityHandler) FindAllPaginated(c *gin.Context) {
 		},
 	})
 }
+
 func parseExportStatus(c *gin.Context) (*int16, bool) {
 	value := strings.TrimSpace(c.Query("status"))
 
@@ -374,9 +375,45 @@ func parseExportStatus(c *gin.Context) (*int16, bool) {
 	return &status, true
 }
 
+func parseExportUserScope(c *gin.Context) (int64, int64, bool) {
+	requesterID, ok := middleware.GetUserID(c)
+	if !ok || requesterID <= 0 {
+		response.Error(
+			c,
+			http.StatusUnauthorized,
+			"invalid authenticated user",
+		)
+		return 0, 0, false
+	}
+
+	var selectedUserID int64
+
+	userIDParam := strings.TrimSpace(c.Query("user_id"))
+	if userIDParam != "" {
+		parsedUserID, err := strconv.ParseInt(userIDParam, 10, 64)
+		if err != nil || parsedUserID <= 0 {
+			response.Error(
+				c,
+				http.StatusBadRequest,
+				"invalid user_id",
+			)
+			return 0, 0, false
+		}
+
+		selectedUserID = parsedUserID
+	}
+
+	return requesterID, selectedUserID, true
+}
+
 // ExportExcel godoc
 // GET /api/daily-activities/export/excel
 func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
+	requesterID, selectedUserID, ok := parseExportUserScope(c)
+	if !ok {
+		return
+	}
+
 	status, ok := parseExportStatus(c)
 	if !ok {
 		return
@@ -384,9 +421,16 @@ func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
 
 	activities, err := h.service.FindAllForExport(
 		c.Request.Context(),
+		requesterID,
+		selectedUserID,
 		status,
 	)
 	if err != nil {
+		if errors.Is(err, service.ErrDailyActivityUserNotFound) {
+			response.Error(c, http.StatusNotFound, err.Error())
+			return
+		}
+
 		c.Error(err)
 		response.Error(
 			c,
@@ -395,6 +439,9 @@ func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
 		)
 		return
 	}
+
+	// LANJUTKAN DENGAN KODE LAMA MULAI DARI:
+	// file := excelize.NewFile()
 
 	file := excelize.NewFile()
 	defer func() {
@@ -566,17 +613,39 @@ func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
 // ExportPDF godoc
 // GET /api/daily-activities/export/pdf
 func (h *DailyActivityHandler) ExportPDF(c *gin.Context) {
+	requesterID, selectedUserID, ok := parseExportUserScope(c)
+	if !ok {
+		return
+	}
+
 	status, ok := parseExportStatus(c)
 	if !ok {
 		return
 	}
 
-	activities, err := h.service.FindAllForExport(c.Request.Context(), status)
+	activities, err := h.service.FindAllForExport(
+		c.Request.Context(),
+		requesterID,
+		selectedUserID,
+		status,
+	)
 	if err != nil {
+		if errors.Is(err, service.ErrDailyActivityUserNotFound) {
+			response.Error(c, http.StatusNotFound, err.Error())
+			return
+		}
+
 		c.Error(err)
-		response.Error(c, http.StatusInternalServerError, "failed to retrieve daily activity export data")
+		response.Error(
+			c,
+			http.StatusInternalServerError,
+			"failed to retrieve daily activity export data",
+		)
 		return
 	}
+
+	// LANJUTKAN DENGAN KODE LAMA MULAI DARI:
+	// loc, err := time.LoadLocation("Asia/Jakarta")
 
 	loc, err := time.LoadLocation("Asia/Jakarta")
 	if err != nil {
