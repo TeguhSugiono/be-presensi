@@ -11,13 +11,20 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// type QuarterTaskSummary struct {
+// 	Year          int    `json:"year" gorm:"column:year"`
+// 	Quarter       string `json:"quarter" gorm:"column:quarter"`
+// 	Title         string `json:"title" gorm:"column:title"`
+// 	TotalTask     int64  `json:"total_task" gorm:"column:total_task"`
+// 	CompletedTask int64  `json:"completed_task" gorm:"column:completed_task"`
+// 	PendingTask   int64  `json:"pending_task" gorm:"column:pending_task"`
+// }
+
 type QuarterTaskSummary struct {
-	Year          int    `json:"year" gorm:"column:year"`
-	Quarter       string `json:"quarter" gorm:"column:quarter"`
-	Title         string `json:"title" gorm:"column:title"`
-	TotalTask     int64  `json:"total_task" gorm:"column:total_task"`
-	CompletedTask int64  `json:"completed_task" gorm:"column:completed_task"`
-	PendingTask   int64  `json:"pending_task" gorm:"column:pending_task"`
+	Year          int   `json:"year" gorm:"column:year"`
+	TotalTask     int64 `json:"total_task" gorm:"column:total_task"`
+	CompletedTask int64 `json:"completed_task" gorm:"column:completed_task"`
+	PendingTask   int64 `json:"pending_task" gorm:"column:pending_task"`
 }
 
 type QuarterTaskRepository interface {
@@ -321,6 +328,92 @@ func (r *quarterTaskRepository) FindAllByYear(
 	return tasks, nil
 }
 
+// func (r *quarterTaskRepository) GetSummaryQuarterYear(
+// 	ctx context.Context,
+// 	userID int64,
+// 	isAdmin bool,
+// ) ([]QuarterTaskSummary, error) {
+// 	var summaries []QuarterTaskSummary
+
+// 	query := `
+// 		SELECT
+// 			qt.year,
+// 			qt.quarter,
+// 			qt.title,
+
+// 			CASE
+// 				WHEN ? THEN (
+// 					SELECT COUNT(*)
+// 					FROM users u
+// 					INNER JOIN roles ro
+// 						ON ro.id = u.role_id
+// 						AND ro.is_deleted = FALSE
+// 					WHERE
+// 						ro.name IN ('Guru', 'Karyawan')
+// 						AND u.is_active = TRUE
+// 						AND u.is_deleted = FALSE
+// 				)
+// 				ELSE 1
+// 			END AS total_task,
+
+// 			CASE
+// 				WHEN ? THEN (
+// 					SELECT COUNT(DISTINCT qtd.user_id)
+// 					FROM quarter_task_details qtd
+// 					INNER JOIN users u
+// 						ON u.id = qtd.user_id
+// 					INNER JOIN roles ro
+// 						ON ro.id = u.role_id
+// 						AND ro.is_deleted = FALSE
+// 					WHERE
+// 						qtd.quarter_task_id = qt.id
+// 						AND qtd.status = 3
+// 						AND qtd.is_deleted = FALSE
+// 						AND u.is_active = TRUE
+// 						AND u.is_deleted = FALSE
+// 						AND ro.name IN ('Guru', 'Karyawan')
+// 				)
+// 				ELSE (
+// 					SELECT CASE
+// 						WHEN EXISTS (
+// 							SELECT 1
+// 							FROM quarter_task_details qtd
+// 							WHERE
+// 								qtd.quarter_task_id = qt.id
+// 								AND qtd.user_id = ?
+// 								AND qtd.status = 3
+// 								AND qtd.is_deleted = FALSE
+// 						)
+// 						THEN 1
+// 						ELSE 0
+// 					END
+// 				)
+// 			END AS completed_task
+
+// 		FROM quarter_tasks qt
+// 		WHERE qt.is_deleted = FALSE
+// 		ORDER BY
+// 			qt.year DESC,
+// 			qt.quarter DESC,
+// 			qt.id DESC
+// 	`
+
+// 	err := r.db.WithContext(ctx).
+// 		Raw(query, isAdmin, isAdmin, userID).
+// 		Scan(&summaries).Error
+
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	for i := range summaries {
+// 		summaries[i].PendingTask =
+// 			summaries[i].TotalTask - summaries[i].CompletedTask
+// 	}
+
+// 	return summaries, nil
+// }
+
 func (r *quarterTaskRepository) GetSummaryQuarterYear(
 	ctx context.Context,
 	userID int64,
@@ -329,67 +422,67 @@ func (r *quarterTaskRepository) GetSummaryQuarterYear(
 	var summaries []QuarterTaskSummary
 
 	query := `
-		SELECT
-			qt.year,
-			qt.quarter,
-			qt.title,
+        SELECT
+            qt.year,
 
-			CASE
-				WHEN ? THEN (
-					SELECT COUNT(*)
-					FROM users u
-					INNER JOIN roles ro
-						ON ro.id = u.role_id
-						AND ro.is_deleted = FALSE
-					WHERE
-						ro.name IN ('Guru', 'Karyawan')
-						AND u.is_active = TRUE
-						AND u.is_deleted = FALSE
-				)
-				ELSE 1
-			END AS total_task,
+            SUM(
+                CASE
+                    WHEN ? THEN (
+                        SELECT COUNT(*)
+                        FROM users u
+                        INNER JOIN roles ro
+                            ON ro.id = u.role_id
+                            AND ro.is_deleted = FALSE
+                        WHERE
+                            ro.name IN ('Guru', 'Karyawan')
+                            AND u.is_active = TRUE
+                            AND u.is_deleted = FALSE
+                    )
+                    ELSE 1
+                END
+            ) AS total_task,
 
-			CASE
-				WHEN ? THEN (
-					SELECT COUNT(DISTINCT qtd.user_id)
-					FROM quarter_task_details qtd
-					INNER JOIN users u
-						ON u.id = qtd.user_id
-					INNER JOIN roles ro
-						ON ro.id = u.role_id
-						AND ro.is_deleted = FALSE
-					WHERE
-						qtd.quarter_task_id = qt.id
-						AND qtd.status = 3
-						AND qtd.is_deleted = FALSE
-						AND u.is_active = TRUE
-						AND u.is_deleted = FALSE
-						AND ro.name IN ('Guru', 'Karyawan')
-				)
-				ELSE (
-					SELECT CASE
-						WHEN EXISTS (
-							SELECT 1
-							FROM quarter_task_details qtd
-							WHERE
-								qtd.quarter_task_id = qt.id
-								AND qtd.user_id = ?
-								AND qtd.status = 3
-								AND qtd.is_deleted = FALSE
-						)
-						THEN 1
-						ELSE 0
-					END
-				)
-			END AS completed_task
+            SUM(
+                CASE
+                    WHEN ? THEN (
+                        SELECT COUNT(DISTINCT qtd.user_id)
+                        FROM quarter_task_details qtd
+                        INNER JOIN users u
+                            ON u.id = qtd.user_id
+                        INNER JOIN roles ro
+                            ON ro.id = u.role_id
+                            AND ro.is_deleted = FALSE
+                        WHERE
+                            qtd.quarter_task_id = qt.id
+                            AND qtd.status = 3
+                            AND qtd.is_deleted = FALSE
+                            AND u.is_active = TRUE
+                            AND u.is_deleted = FALSE
+                            AND ro.name IN ('Guru', 'Karyawan')
+                    )
+                    ELSE (
+                        SELECT CASE
+                            WHEN EXISTS (
+                                SELECT 1
+                                FROM quarter_task_details qtd
+                                WHERE
+                                    qtd.quarter_task_id = qt.id
+                                    AND qtd.user_id = ?
+                                    AND qtd.status = 3
+                                    AND qtd.is_deleted = FALSE
+                            )
+                            THEN 1
+                            ELSE 0
+                        END
+                    )
+                END
+            ) AS completed_task
 
-		FROM quarter_tasks qt
-		WHERE qt.is_deleted = FALSE
-		ORDER BY
-			qt.year DESC,
-			qt.quarter DESC,
-			qt.id DESC
-	`
+        FROM quarter_tasks qt
+        WHERE qt.is_deleted = FALSE
+        GROUP BY qt.year
+        ORDER BY qt.year DESC
+    `
 
 	err := r.db.WithContext(ctx).
 		Raw(query, isAdmin, isAdmin, userID).

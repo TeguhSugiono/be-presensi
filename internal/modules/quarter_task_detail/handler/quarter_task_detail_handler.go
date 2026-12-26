@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	htmlparser "golang.org/x/net/html"
+
 	"be-presensi/internal/modules/auth/middleware"
 	detailService "be-presensi/internal/modules/quarter_task_detail/service"
 	"be-presensi/internal/response"
@@ -127,44 +129,45 @@ func parseQuarterTaskID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	return id, err == nil && id > 0
 }
+
 func parseSubmissionExportFilters(
 	c *gin.Context,
-) (string, *int, *int64, int64, bool) {
+) (string, *int, *int, int64, bool) {
 	search := strings.TrimSpace(c.Query("search"))
 
 	var year *int
 
-	if value := c.Query("year"); value != "" {
+	if value := strings.TrimSpace(c.Query("tahun")); value != "" {
 		parsed, err := strconv.Atoi(value)
 		if err != nil || parsed < 2000 {
 			response.Error(
 				c,
 				http.StatusBadRequest,
-				"year must be a valid year",
+				"tahun must be a valid year",
 			)
 			return "", nil, nil, 0, false
 		}
 		year = &parsed
 	}
 
-	var quarterTaskID *int64
+	var quarterID *int
 
-	if value := c.Query("quarter_task_id"); value != "" {
-		parsed, err := strconv.ParseInt(value, 10, 64)
-		if err != nil || parsed < 1 {
+	if value := strings.TrimSpace(c.Query("quarter_id")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 4 {
 			response.Error(
 				c,
 				http.StatusBadRequest,
-				"quarter_task_id must be a positive integer",
+				"quarter_id must be between 1 and 4",
 			)
 			return "", nil, nil, 0, false
 		}
-		quarterTaskID = &parsed
+		quarterID = &parsed
 	}
 
 	var selectedUserID int64
 
-	if value := c.Query("user_id"); value != "" {
+	if value := strings.TrimSpace(c.Query("user_id")); value != "" {
 		parsed, err := strconv.ParseInt(value, 10, 64)
 		if err != nil || parsed < 1 {
 			response.Error(
@@ -177,7 +180,7 @@ func parseSubmissionExportFilters(
 		selectedUserID = parsed
 	}
 
-	return search, year, quarterTaskID, selectedUserID, true
+	return search, year, quarterID, selectedUserID, true
 }
 
 func quarterTaskStatusLabel(status *int16) string {
@@ -187,15 +190,15 @@ func quarterTaskStatusLabel(status *int16) string {
 
 	switch *status {
 	case 1:
-		return "Draft"
+		return "Draf"
 	case 2:
-		return "Submitted"
+		return "Diajukan"
 	case 3:
-		return "Approved"
+		return "Disetujui"
 	case 4:
-		return "Revision"
+		return "Perlu Perbaikan"
 	default:
-		return "Unknown"
+		return "Tidak Diketahui"
 	}
 }
 
@@ -204,6 +207,64 @@ func quarterTaskString(value *string) string {
 		return "-"
 	}
 	return *value
+}
+
+// stripQuarterTaskHTML membersihkan HTML dari teks pencapaian,
+// mengubah elemen blok dan <br> menjadi baris baru, serta decode HTML entities.
+func stripQuarterTaskHTML(input string) string {
+	if strings.TrimSpace(input) == "" {
+		return ""
+	}
+
+	root, err := htmlparser.Parse(strings.NewReader(input))
+	if err != nil {
+		return strings.TrimSpace(input)
+	}
+
+	var builder strings.Builder
+	var walk func(*htmlparser.Node)
+	walk = func(node *htmlparser.Node) {
+		if node.Type == htmlparser.ElementNode {
+			switch strings.ToLower(node.Data) {
+			case "script", "style":
+				return
+			case "br":
+				builder.WriteByte('\n')
+				return
+			case "p", "div", "li", "ul", "ol", "h1", "h2", "h3",
+				"h4", "h5", "h6", "blockquote", "tr":
+				builder.WriteByte('\n')
+			}
+		}
+
+		if node.Type == htmlparser.TextNode {
+			builder.WriteString(node.Data)
+		}
+
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+
+		if node.Type == htmlparser.ElementNode {
+			switch strings.ToLower(node.Data) {
+			case "p", "div", "li", "ul", "ol", "h1", "h2", "h3",
+				"h4", "h5", "h6", "blockquote", "tr":
+				builder.WriteByte('\n')
+			}
+		}
+	}
+
+	walk(root)
+
+	lines := strings.Split(builder.String(), "\n")
+	cleaned := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			cleaned = append(cleaned, line)
+		}
+	}
+	return strings.Join(cleaned, "\n")
 }
 
 func quarterTaskYear(value *int) string {
@@ -227,7 +288,7 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 		return
 	}
 
-	search, year, quarterTaskID, selectedUserID, ok :=
+	search, year, quarterID, selectedUserID, ok :=
 		parseSubmissionExportFilters(c)
 	if !ok {
 		return
@@ -239,7 +300,7 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 		selectedUserID,
 		search,
 		year,
-		quarterTaskID,
+		quarterID,
 	)
 	if err != nil {
 		c.Error(err)
@@ -318,7 +379,7 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 			quarterTaskString(detail.Quarter),
 			quarterTaskString(detail.Title),
 			quarterTaskString(detail.UserName),
-			quarterTaskString(detail.AchievementText),
+			stripQuarterTaskHTML(quarterTaskString(detail.AchievementText)),
 			quarterTaskStatusLabel(detail.Status),
 			quarterTaskSubmittedAt(detail.SubmittedAt),
 		}
@@ -418,7 +479,7 @@ func (h *QuarterTaskDetailHandler) ExportExcel(c *gin.Context) {
 		return
 	}
 
-	search, year, quarterTaskID, selectedUserID, ok :=
+	search, year, quarterID, selectedUserID, ok :=
 		parseSubmissionExportFilters(c)
 	if !ok {
 		return
@@ -430,7 +491,7 @@ func (h *QuarterTaskDetailHandler) ExportExcel(c *gin.Context) {
 		selectedUserID,
 		search,
 		year,
-		quarterTaskID,
+		quarterID,
 	)
 	if err != nil {
 		c.Error(err)
@@ -506,7 +567,7 @@ func (h *QuarterTaskDetailHandler) ExportExcel(c *gin.Context) {
 			quarterTaskString(detail.Quarter),
 			quarterTaskString(detail.Title),
 			quarterTaskString(detail.UserName),
-			quarterTaskString(detail.AchievementText),
+			stripQuarterTaskHTML(quarterTaskString(detail.AchievementText)),
 			quarterTaskStatusLabel(detail.Status),
 			quarterTaskSubmittedAt(detail.SubmittedAt),
 		}

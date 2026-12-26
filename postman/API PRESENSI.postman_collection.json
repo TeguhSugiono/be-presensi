@@ -433,7 +433,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "// {\r\n//     \"email\": \"teguh@gmail.com\",\r\n//     \"password\": \"teguh12345\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"bagus@gmail.com\",\r\n//     \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"jaka@gmail.com\", \r\n//     \"password\": \"845656735\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"anang@gmail.com\",\r\n//     \"password\": \"65675456465\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"wiro@gmail.com\",\r\n//     \"password\": \"987654321\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"staff@gmail.com\",\r\n//     \"password\": \"87654345\"\r\n// }\r\n\r\n{\r\n  \"email\": \"jaenudin@gmail.com\",\r\n  \"password\": \"12345678\"\r\n}\r\n\r\n// {\r\n//   \"email\": \"yulianti@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }",
+              "raw": "{\r\n    \"email\": \"teguh@gmail.com\",\r\n    \"password\": \"teguh12345\"\r\n}\r\n\r\n\r\n// {\r\n//     \"email\": \"bagus@gmail.com\",\r\n//     \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"jaka@gmail.com\", \r\n//     \"password\": \"845656735\"\r\n// }\r\n\r\n// {\r\n//     \"email\": \"anang@gmail.com\",\r\n//     \"password\": \"65675456465\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"wiro@gmail.com\",\r\n//     \"password\": \"987654321\"\r\n// }\r\n\r\n\r\n// {\r\n//     \"email\": \"staff@gmail.com\",\r\n//     \"password\": \"87654345\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"jaenudin@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }\r\n\r\n// {\r\n//   \"email\": \"yulianti@gmail.com\",\r\n//   \"password\": \"12345678\"\r\n// }",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2338,10 +2338,30 @@
         {
           "name": "Get Summary Quartar Year",
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{json_web_token_0zyx}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "GET",
             "header": [],
             "url": {
-              "raw": ""
+              "raw": "http://localhost:8080/api/quarter-tasks/getsummaryquartaryear",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8080",
+              "path": [
+                "api",
+                "quarter-tasks",
+                "getsummaryquartaryear"
+              ]
             }
           },
           "response": []
@@ -2680,7 +2700,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/quarter-task-submissions/export/excel",
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/excel?tahun=2027",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2702,6 +2722,10 @@
                   "key": "user_id",
                   "value": "",
                   "disabled": true
+                },
+                {
+                  "key": "tahun",
+                  "value": "2027"
                 }
               ]
             }
@@ -2724,7 +2748,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf?user_id=15",
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf?user_id=15&tahun=2027",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2745,6 +2769,10 @@
                 {
                   "key": "user_id",
                   "value": "15"
+                },
+                {
+                  "key": "tahun",
+                  "value": "2027"
                 }
               ]
             }
@@ -3091,6 +3119,14 @@
     },
     {
       "key": "json_web_token_0zji",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0zs2",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0zyx",
       "secret": true
     }
   ]

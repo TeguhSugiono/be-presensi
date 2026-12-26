@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jung-kurt/gofpdf"
 	"github.com/xuri/excelize/v2"
+	htmlparser "golang.org/x/net/html"
 	"gorm.io/gorm"
 )
 
@@ -375,6 +376,26 @@ func parseExportStatus(c *gin.Context) (*int16, bool) {
 	return &status, true
 }
 
+func parseExportDate(c *gin.Context, paramName string) (*time.Time, bool) {
+	value := strings.TrimSpace(c.Query(paramName))
+
+	if value == "" {
+		return nil, true
+	}
+
+	parsed, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		response.Error(
+			c,
+			http.StatusBadRequest,
+			paramName+" must use YYYY-MM-DD format",
+		)
+		return nil, false
+	}
+
+	return &parsed, true
+}
+
 func parseExportUserScope(c *gin.Context) (int64, int64, bool) {
 	requesterID, ok := middleware.GetUserID(c)
 	if !ok || requesterID <= 0 {
@@ -406,6 +427,80 @@ func parseExportUserScope(c *gin.Context) (int64, int64, bool) {
 	return requesterID, selectedUserID, true
 }
 
+func stripHTMLContent(input string) string {
+	doc, err := htmlparser.Parse(strings.NewReader(input))
+	if err != nil {
+		return strings.TrimSpace(input)
+	}
+
+	var builder strings.Builder
+
+	var walk func(*htmlparser.Node)
+	walk = func(node *htmlparser.Node) {
+		if node.Type == htmlparser.TextNode {
+			builder.WriteString(node.Data)
+			return
+		}
+
+		if node.Type != htmlparser.ElementNode &&
+			node.Type != htmlparser.DocumentNode {
+			return
+		}
+
+		tag := strings.ToLower(node.Data)
+
+		if tag == "script" || tag == "style" {
+			return
+		}
+
+		if tag == "br" {
+			builder.WriteString("\n")
+			return
+		}
+
+		isBlock := map[string]bool{
+			"p":          true,
+			"div":        true,
+			"li":         true,
+			"ul":         true,
+			"ol":         true,
+			"blockquote": true,
+			"h1":         true,
+			"h2":         true,
+			"h3":         true,
+			"h4":         true,
+			"h5":         true,
+			"h6":         true,
+		}[tag]
+
+		if isBlock && builder.Len() > 0 {
+			builder.WriteString("\n")
+		}
+
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+
+		if isBlock {
+			builder.WriteString("\n")
+		}
+	}
+
+	walk(doc)
+
+	lines := strings.Split(builder.String(), "\n")
+	var result []string
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			result = append(result, line)
+		}
+	}
+
+	return strings.Join(result, "\n")
+}
+
 // ExportExcel godoc
 // GET /api/daily-activities/export/excel
 func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
@@ -419,11 +514,28 @@ func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
 		return
 	}
 
+	dateStart, ok := parseExportDate(c, "date_start")
+	if !ok {
+		return
+	}
+
+	dateEnd, ok := parseExportDate(c, "date_end")
+	if !ok {
+		return
+	}
+
+	if dateStart != nil && dateEnd != nil && dateStart.After(*dateEnd) {
+		response.Error(c, http.StatusBadRequest, "date_start cannot be after date_end")
+		return
+	}
+
 	activities, err := h.service.FindAllForExport(
 		c.Request.Context(),
 		requesterID,
 		selectedUserID,
 		status,
+		dateStart,
+		dateEnd,
 	)
 	if err != nil {
 		if errors.Is(err, service.ErrDailyActivityUserNotFound) {
@@ -521,11 +633,18 @@ func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
 		loc = time.FixedZone("WIB", 7*60*60)
 	}
 
+	// statusNames := map[int16]string{
+	// 	1: "Draft",
+	// 	2: "Submitted",
+	// 	3: "Approved",
+	// 	4: "Revision",
+	// }
+
 	statusNames := map[int16]string{
-		1: "Draft",
-		2: "Submitted",
-		3: "Approved",
-		4: "Revision",
+		1: "Draf",
+		2: "Diajukan",
+		3: "Disetujui",
+		4: "Perlu Perbaikan",
 	}
 
 	for i, activity := range activities {
@@ -535,7 +654,7 @@ func (h *DailyActivityHandler) ExportExcel(c *gin.Context) {
 			i + 1,
 			activity.ActivityDate.In(loc).Format("02-01-2006"),
 			activity.UserName,
-			activity.Description,
+			stripHTMLContent(activity.Description),
 			statusNames[activity.Status],
 		}
 
@@ -623,11 +742,28 @@ func (h *DailyActivityHandler) ExportPDF(c *gin.Context) {
 		return
 	}
 
+	dateStart, ok := parseExportDate(c, "date_start")
+	if !ok {
+		return
+	}
+
+	dateEnd, ok := parseExportDate(c, "date_end")
+	if !ok {
+		return
+	}
+
+	if dateStart != nil && dateEnd != nil && dateStart.After(*dateEnd) {
+		response.Error(c, http.StatusBadRequest, "date_start cannot be after date_end")
+		return
+	}
+
 	activities, err := h.service.FindAllForExport(
 		c.Request.Context(),
 		requesterID,
 		selectedUserID,
 		status,
+		dateStart,
+		dateEnd,
 	)
 	if err != nil {
 		if errors.Is(err, service.ErrDailyActivityUserNotFound) {
@@ -652,11 +788,18 @@ func (h *DailyActivityHandler) ExportPDF(c *gin.Context) {
 		loc = time.FixedZone("WIB", 7*60*60)
 	}
 
+	// statusNames := map[int16]string{
+	// 	1: "Draft",
+	// 	2: "Submitted",
+	// 	3: "Approved",
+	// 	4: "Revision",
+	// }
+
 	statusNames := map[int16]string{
-		1: "Draft",
-		2: "Submitted",
-		3: "Approved",
-		4: "Revision",
+		1: "Draf",
+		2: "Diajukan",
+		3: "Disetujui",
+		4: "Perlu Perbaikan",
 	}
 
 	pdf := gofpdf.New("L", "mm", "A4", "")
@@ -727,7 +870,8 @@ func (h *DailyActivityHandler) ExportPDF(c *gin.Context) {
 
 	for i, activity := range activities {
 		date := activity.ActivityDate.In(loc).Format("02-01-2006")
-		description := activity.Description
+		//description := activity.Description
+		description := stripHTMLContent(activity.Description)
 		employeeName := activity.UserName
 		statusName := statusNames[activity.Status]
 
@@ -769,7 +913,7 @@ func (h *DailyActivityHandler) ExportPDF(c *gin.Context) {
 
 			pdf.Rect(x, y, width, height, "D")
 
-			if col == 2 || col == 3 {
+			if col == 3 {
 				pdf.SetXY(x+padding, y+padding)
 				pdf.MultiCell(width-2*padding, rowHeight, value, "", "L", false)
 			} else {

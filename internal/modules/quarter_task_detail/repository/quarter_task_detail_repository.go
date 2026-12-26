@@ -83,7 +83,7 @@ type QuarterTaskDetailRepository interface {
 		selectedUserID int64,
 		search string,
 		year *int,
-		quarterTaskID *int64,
+		quarterID *int,
 	) ([]*entity.QuarterTaskDetail, error)
 }
 
@@ -425,7 +425,7 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
 	selectedUserID int64,
 	search string,
 	year *int,
-	quarterTaskID *int64,
+	quarterID *int,
 ) ([]*entity.QuarterTaskDetail, error) {
 	var details []*entity.QuarterTaskDetail
 
@@ -488,10 +488,10 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
 		query = query.Where("quarter_tasks.year = ?", *year)
 	}
 
-	if quarterTaskID != nil {
+	if quarterID != nil {
 		query = query.Where(
-			"quarter_task_details.quarter_task_id = ?",
-			*quarterTaskID,
+			"quarter_tasks.quarter = ?",
+			*quarterID,
 		)
 	}
 

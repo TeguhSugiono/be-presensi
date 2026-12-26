@@ -16,6 +16,7 @@ type AttendanceListItem struct {
 	UserID             int64      `gorm:"column:user_id"`
 	UserName           string     `gorm:"column:user_name"`
 	AttendanceDate     *time.Time `gorm:"column:attendance_date"`
+	StatusIn           *int16     `gorm:"column:status_in"`
 	ScheduledStartTime *string    `gorm:"column:scheduled_start_time"`
 	ScheduledEndTime   *string    `gorm:"column:scheduled_end_time"`
 	CheckInTime        *time.Time `gorm:"column:check_in_time"`
@@ -539,6 +540,7 @@ func (r *attendanceRepository) FindAllForExport(
 			attendances.user_id,
 			users.full_name AS user_name,
 			attendances.attendance_date,
+			attendances.status_in,
 			attendances.scheduled_start_time,
 			attendances.scheduled_end_time,
 			attendances.check_in_time,
@@ -576,6 +578,7 @@ func (r *attendanceRepository) FindAllForExport(
 			users.id AS user_id,
 			users.full_name AS user_name,
 			calendar.attendance_date::date AS attendance_date,
+			NULL::smallint AS status_in,
 			NULL::time AS scheduled_start_time,
 			NULL::time AS scheduled_end_time,
 			NULL::timestamp AS check_in_time,

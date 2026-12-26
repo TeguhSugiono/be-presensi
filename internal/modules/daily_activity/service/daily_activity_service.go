@@ -724,6 +724,8 @@ func (s *DailyActivityService) FindAllForExport(
 	requesterID int64,
 	selectedUserID int64,
 	status *int16,
+	dateStart *time.Time,
+	dateEnd *time.Time,
 ) ([]*entity.DailyActivity, error) {
 	if requesterID <= 0 {
 		return nil, ErrDailyActivityUserNotFound
@@ -798,5 +800,7 @@ func (s *DailyActivityService) FindAllForExport(
 		isAdmin,
 		selectedUserID,
 		status,
+		dateStart,
+		dateEnd,
 	)
 }

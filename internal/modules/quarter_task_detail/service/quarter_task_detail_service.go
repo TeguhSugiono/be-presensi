@@ -315,7 +315,7 @@ func (s *QuarterTaskDetailService) FindAllSubmissionsForExport(
 	selectedUserID int64,
 	search string,
 	year *int,
-	quarterTaskID *int64,
+	quarterID *int,
 ) ([]*entity.QuarterTaskDetail, error) {
 	if requesterID <= 0 {
 		return nil, ErrQuarterTaskSubmissionUserNotFound
@@ -382,6 +382,6 @@ func (s *QuarterTaskDetailService) FindAllSubmissionsForExport(
 		selectedUserID,
 		strings.TrimSpace(search),
 		year,
-		quarterTaskID,
+		quarterID,
 	)
 }

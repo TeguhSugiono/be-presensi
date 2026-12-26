@@ -78,6 +78,8 @@ type DailyActivityRepository interface {
 		isAdmin bool,
 		selectedUserID int64,
 		status *int16,
+		dateStart *time.Time,
+		dateEnd *time.Time,
 	) ([]*entity.DailyActivity, error)
 }
 
@@ -378,6 +380,8 @@ func (r *dailyActivityRepository) FindAllForExport(
 	isAdmin bool,
 	selectedUserID int64,
 	status *int16,
+	dateStart *time.Time,
+	dateEnd *time.Time,
 ) ([]*entity.DailyActivity, error) {
 	var activities []*entity.DailyActivity
 
@@ -418,6 +422,20 @@ func (r *dailyActivityRepository) FindAllForExport(
 		query = query.Where(
 			"daily_activities.status = ?",
 			*status,
+		)
+	}
+
+	if dateStart != nil {
+		query = query.Where(
+			"daily_activities.activity_date >= ?",
+			dateStart.Format("2006-01-02"),
+		)
+	}
+
+	if dateEnd != nil {
+		query = query.Where(
+			"daily_activities.activity_date <= ?",
+			dateEnd.Format("2006-01-02"),
 		)
 	}
 
