@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
@@ -490,11 +489,9 @@ func (r *quarterTaskDetailRepository) FindAllSubmissionsForExport(
 	}
 
 	if quarterID != nil {
-		quarterValue := "Q" + strconv.Itoa(*quarterID)
-
 		query = query.Where(
-			"quarter_tasks.quarter = ?",
-			quarterValue,
+			"quarter_tasks.id = ?",
+			*quarterID,
 		)
 	}
 

@@ -154,11 +154,11 @@ func parseSubmissionExportFilters(
 
 	if value := strings.TrimSpace(c.Query("quarter_id")); value != "" {
 		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 || parsed > 4 {
+		if err != nil || parsed < 1 {
 			response.Error(
 				c,
 				http.StatusBadRequest,
-				"quarter_id must be between 1 and 4",
+				"quarter_id must be a positive integer",
 			)
 			return "", nil, nil, 0, false
 		}
@@ -353,6 +353,8 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 
 	widths := []float64{10, 18, 20, 45, 38, 85, 25, 36}
 
+	pdf.SetFillColor(230, 230, 230)
+	pdf.SetTextColor(0, 0, 0)
 	pdf.SetFont("Arial", "B", 8)
 
 	for i, header := range headers {
@@ -369,7 +371,7 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 		)
 	}
 	pdf.Ln(-1)
-
+	pdf.SetTextColor(0, 0, 0)
 	pdf.SetFont("Arial", "", 8)
 
 	for i, detail := range details {
@@ -403,6 +405,8 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 
 		if pdf.GetY()+rowHeight > 190 {
 			pdf.AddPage()
+			pdf.SetFillColor(230, 230, 230)
+			pdf.SetTextColor(0, 0, 0)
 			pdf.SetFont("Arial", "B", 8)
 
 			for col, header := range headers {
@@ -419,6 +423,7 @@ func (h *QuarterTaskDetailHandler) ExportPDF(c *gin.Context) {
 				)
 			}
 			pdf.Ln(-1)
+			pdf.SetTextColor(0, 0, 0)
 			pdf.SetFont("Arial", "", 8)
 		}
 
