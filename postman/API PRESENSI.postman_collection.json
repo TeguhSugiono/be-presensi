@@ -2514,7 +2514,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_00oj}}",
+                  "value": "{{json_web_token_023a}}",
                   "type": "string"
                 }
               ]
@@ -2522,7 +2522,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/attendances/export/excel?user_id=15&date_end=2026-12-23&date_start=2026-12-10",
+              "raw": "http://localhost:8080/api/attendances/export/excel?date_end=2026-12-31&date_start=2026-10-01",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2537,15 +2537,16 @@
               "query": [
                 {
                   "key": "user_id",
-                  "value": "15"
+                  "value": "15",
+                  "disabled": true
                 },
                 {
                   "key": "date_end",
-                  "value": "2026-12-23"
+                  "value": "2026-12-31"
                 },
                 {
                   "key": "date_start",
-                  "value": "2026-12-10"
+                  "value": "2026-10-01"
                 }
               ]
             }
@@ -2560,7 +2561,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_04lc}}",
+                  "value": "{{json_web_token_023a}}",
                   "type": "string"
                 }
               ]
@@ -2568,7 +2569,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/attendances/export/pdf?date_start=2026-12-01&date_end=2026-12-23&user_id=15",
+              "raw": "http://localhost:8080/api/attendances/export/pdf?date_start=2026-11-01&date_end=2026-12-23",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2583,7 +2584,7 @@
               "query": [
                 {
                   "key": "date_start",
-                  "value": "2026-12-01"
+                  "value": "2026-11-01"
                 },
                 {
                   "key": "date_end",
@@ -2591,7 +2592,8 @@
                 },
                 {
                   "key": "user_id",
-                  "value": "15"
+                  "value": "15",
+                  "disabled": true
                 }
               ]
             }
@@ -2708,7 +2710,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0zm7}}",
+                  "value": "{{json_web_token_0imt}}",
                   "type": "string"
                 }
               ]
@@ -2716,7 +2718,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/quarter-task-submissions/export/excel?tahun=2027&quarter_id=1",
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/excel",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2741,11 +2743,13 @@
                 },
                 {
                   "key": "tahun",
-                  "value": "2027"
+                  "value": "2027",
+                  "disabled": true
                 },
                 {
                   "key": "quarter_id",
-                  "value": "1"
+                  "value": "1",
+                  "disabled": true
                 }
               ]
             }
@@ -2760,7 +2764,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{json_web_token_0zm7}}",
+                  "value": "{{json_web_token_0imt}}",
                   "type": "string"
                 }
               ]
@@ -2768,7 +2772,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf?user_id=15&tahun=2027&quarter_id=12",
+              "raw": "http://localhost:8080/api/quarter-task-submissions/export/pdf?quarter_id=12",
               "protocol": "http",
               "host": [
                 "localhost"
@@ -2788,11 +2792,13 @@
                 },
                 {
                   "key": "user_id",
-                  "value": "15"
+                  "value": "15",
+                  "disabled": true
                 },
                 {
                   "key": "tahun",
-                  "value": "2027"
+                  "value": "2027",
+                  "disabled": true
                 },
                 {
                   "key": "quarter_id",
@@ -3155,6 +3161,14 @@
     },
     {
       "key": "json_web_token_0zm7",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_0imt",
+      "secret": true
+    },
+    {
+      "key": "json_web_token_023a",
       "secret": true
     }
   ]

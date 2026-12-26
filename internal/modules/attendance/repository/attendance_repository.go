@@ -15,6 +15,8 @@ type AttendanceListItem struct {
 	ID                 *int64     `gorm:"column:id"`
 	UserID             int64      `gorm:"column:user_id"`
 	UserName           string     `gorm:"column:user_name"`
+	RoleName           string     `gorm:"column:role_name"`
+	IsFlexible         *bool      `gorm:"column:is_flexible"`
 	AttendanceDate     *time.Time `gorm:"column:attendance_date"`
 	StatusIn           *int16     `gorm:"column:status_in"`
 	ScheduledStartTime *string    `gorm:"column:scheduled_start_time"`
@@ -540,6 +542,8 @@ func (r *attendanceRepository) FindAllForExport(
 			attendances.user_id,
 			users.full_name AS user_name,
 			attendances.attendance_date,
+			roles.name AS role_name,
+			work_schedules.is_flexible,
 			attendances.status_in,
 			attendances.scheduled_start_time,
 			attendances.scheduled_end_time,
@@ -563,6 +567,8 @@ func (r *attendanceRepository) FindAllForExport(
 			ON users.id = attendances.user_id
 		INNER JOIN roles
 			ON roles.id = users.role_id
+		LEFT JOIN work_schedules
+			ON work_schedules.id = users.work_schedule_id
 		WHERE attendances.is_deleted = false
 			AND users.is_active = true
 			AND users.is_deleted = false
@@ -578,6 +584,8 @@ func (r *attendanceRepository) FindAllForExport(
 			users.id AS user_id,
 			users.full_name AS user_name,
 			calendar.attendance_date::date AS attendance_date,
+			roles.name AS role_name,
+			work_schedules.is_flexible,
 			NULL::smallint AS status_in,
 			NULL::time AS scheduled_start_time,
 			NULL::time AS scheduled_end_time,
@@ -604,6 +612,8 @@ func (r *attendanceRepository) FindAllForExport(
 		CROSS JOIN users
 		INNER JOIN roles
 			ON roles.id = users.role_id
+		LEFT JOIN work_schedules
+    		ON work_schedules.id = users.work_schedule_id
 		WHERE users.is_active = true
 			AND users.is_deleted = false
 			AND roles.is_deleted = false
